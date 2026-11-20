@@ -1,0 +1,92 @@
+import Image from 'next/image'
+import Link from 'next/link'
+import type { Destination, Media, Package } from '@/payload-types'
+import { ArrowIcon } from './icons'
+
+export function mediaValue(value: string | Media | null | undefined) {
+  return typeof value === 'object' && value?.url ? value : null
+}
+
+export function DestinationCard({ destination }: { destination: Destination }) {
+  const image = mediaValue(destination.heroImage)
+  return (
+    <article className="group overflow-hidden rounded-[1.75rem] bg-white shadow-[0_20px_60px_rgba(19,53,48,.08)]">
+      <Link href={`/destinations/${destination.slug}`} className="block">
+        <div className="relative aspect-[4/3] overflow-hidden bg-[#dcd6c9]">
+          {image && (
+            <Image
+              src={image.url!}
+              alt={image.alt}
+              fill
+              sizes="(max-width:768px) 100vw, 33vw"
+              className="object-cover transition duration-700 group-hover:scale-105"
+            />
+          )}
+          <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#123a36]">
+            {destination.type}
+          </span>
+        </div>
+        <div className="p-6">
+          <p className="eyebrow">{destination.countryOrRegion}</p>
+          <h3 className="font-display mt-2 text-3xl text-[#153b36]">{destination.name}</h3>
+          <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#5d6764]">
+            {destination.shortDescription}
+          </p>
+          <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#986c3d]">
+            Explore destination <ArrowIcon className="size-4" />
+          </span>
+        </div>
+      </Link>
+    </article>
+  )
+}
+
+export function PackageCard({ item }: { item: Package }) {
+  const image = mediaValue(item.coverImage)
+  const destination = typeof item.destination === 'object' ? item.destination : null
+  return (
+    <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-[#183e3920] bg-white">
+      <div className="relative aspect-[16/11] overflow-hidden bg-[#dcd6c9]">
+        {image && (
+          <Image
+            src={image.url!}
+            alt={image.alt}
+            fill
+            sizes="(max-width:768px) 100vw, 33vw"
+            className="object-cover transition duration-700 group-hover:scale-105"
+          />
+        )}
+        <span className="absolute bottom-4 left-4 rounded-full bg-[#123a36] px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-white">
+          {item.days} days · {item.nights} nights
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col p-6">
+        <p className="eyebrow">{destination?.name ?? 'Curated journey'}</p>
+        <h3 className="font-display mt-2 text-2xl leading-tight text-[#153b36]">{item.title}</h3>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <span className="tag">{item.accommodationCategory}</span>
+          <span className="tag">{item.collection}</span>
+        </div>
+        <ul className="mt-5 grid gap-2 text-sm text-[#5d6764]">
+          {item.highlights?.slice(0, 2).map((highlight) => (
+            <li key={highlight.id}>— {highlight.text}</li>
+          ))}
+        </ul>
+        <div className="mt-auto flex items-end justify-between border-t border-[#173d3815] pt-5">
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-[#78817f]">Indicative from</p>
+            <p className="font-display text-2xl text-[#153b36]">
+              ₹{item.startingPrice.toLocaleString('en-IN')}
+            </p>
+          </div>
+          <Link
+            href={`/packages/${item.slug}`}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#986c3d]"
+          >
+            Details <ArrowIcon className="size-4" />
+          </Link>
+        </div>
+      </div>
+    </article>
+  )
+}

@@ -1,0 +1,163 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --color-forest: #123a36;
+  --color-ivory: #f8f5ee;
+  --color-sand: #d8c9a7;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: var(--font-sans), sans-serif;
+  }
+  *:focus-visible {
+    outline: 2px solid #b88752;
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: #d8c9a7;
+    color: #123a36;
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-display), serif;
+  }
+  .section-shell {
+    padding: 5rem 1.25rem;
+  }
+  .section-title {
+    font-family: var(--font-display), serif;
+    font-size: clamp(2.5rem, 5vw, 4.6rem);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    color: #153b36;
+  }
+  .eyebrow {
+    font-size: 0.68rem;
+    line-height: 1rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: #8b643b;
+  }
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #123a36;
+    padding: 0.85rem 1.35rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: white;
+    transition: 0.2s;
+  }
+  .btn-primary:hover {
+    background: #1f524b;
+    transform: translateY(-1px);
+  }
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    border: 1px solid #244b4538;
+    background: transparent;
+    padding: 0.8rem 1.3rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #23443f;
+    transition: 0.2s;
+  }
+  .btn-secondary:hover {
+    border-color: #23443f;
+    background: white;
+  }
+  .btn-light {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #f8f5ee;
+    padding: 0.78rem 1.25rem;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #123a36;
+    transition: 0.2s;
+  }
+  .btn-light:hover {
+    background: #e6dcc5;
+  }
+  .field {
+    width: 100%;
+    border-radius: 0.9rem;
+    border: 1px solid #244b452b;
+    background: white;
+    padding: 0.85rem 1rem;
+    font-size: 0.9rem;
+    color: #203a35;
+    outline: none;
+    transition: 0.2s;
+  }
+  .field:focus {
+    border-color: #1f6f5c;
+    box-shadow: 0 0 0 3px #1f6f5c18;
+  }
+  .filter-label {
+    display: grid;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #53635f;
+  }
+  .tag {
+    display: inline-flex;
+    border-radius: 999px;
+    background: #edf1eb;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.62rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #3d5a54;
+  }
+}
+
+@media (min-width: 768px) {
+  .section-shell {
+    padding: 7rem 2.5rem;
+  }
+}
+
+.figma-custom-code-fragment {
+  display: contents;
+}
+
+.figma-bypass-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 2147483647;
+  transform: translateY(-150%);
+  border-radius: 6px;
+  background: #111827;
+  color: #fff;
+  padding: 8px 12px;
+  font:
+    600 14px/1.2 system-ui,
+    sans-serif;
+  text-decoration: none;
+}
+
+.figma-bypass-link:focus {
+  transform: translateY(0);
+}
