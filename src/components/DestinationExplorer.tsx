@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from 'react'
 import type { Destination } from '@/payload-types'
+import type { PublicDestination } from '@/lib/travel-data'
 import { DestinationCard } from './Cards'
 
 export function DestinationExplorer({
   destinations,
   initialType = '',
 }: {
-  destinations: Destination[]
+  destinations: (Destination | PublicDestination)[]
   initialType?: string
 }) {
   const [query, setQuery] = useState('')
@@ -28,11 +29,12 @@ export function DestinationExplorer({
   return (
     <>
       <div className="flex flex-col gap-4 rounded-3xl bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
-        <div className="flex rounded-full bg-[#edf1eb] p-1">
+        <div className="flex flex-wrap rounded-full bg-[#edf1eb] p-1">
           {[
             ['', 'All'],
             ['domestic', 'Domestic'],
             ['international', 'International'],
+            ['european', 'European countries'],
           ].map(([value, label]) => (
             <button
               key={value}

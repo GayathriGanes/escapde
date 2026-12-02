@@ -1,0 +1,391 @@
+export type PublishingStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+export type DestinationType = 'domestic' | 'international' | 'european'
+
+export type DestinationSectionType =
+  | 'attractions'
+  | 'accommodation'
+  | 'festivals'
+  | 'experiences'
+  | 'cuisine'
+  | 'travel_tips'
+  | 'seasonal_guide'
+  | 'custom'
+
+export type DestinationSectionLayout = 'grid' | 'cards' | 'list' | 'editorial' | 'timeline'
+
+export interface ApiSectionCustomField {
+  id: string
+  label: string
+  value: string
+  visible: boolean
+}
+
+export interface ApiSectionItemFieldVisibility {
+  location?: boolean
+  websiteUrl?: boolean
+  category?: boolean
+  startDate?: boolean
+  endDate?: boolean
+  timing?: boolean
+}
+
+export interface ApiSectionItem {
+  id: string
+  title: string
+  description: string
+  imageId: string | null
+  image?: ApiMedia | null
+  location: string
+  websiteUrl: string
+  category: string
+  startDate: string
+  endDate: string
+  timing: string
+  visible: boolean
+  fieldVisibility: ApiSectionItemFieldVisibility
+  customFields: ApiSectionCustomField[]
+}
+
+export interface ApiPageSection {
+  id: string
+  sectionType: DestinationSectionType
+  title: string
+  subtitle: string
+  showSubtitle: boolean
+  description: string
+  imageId: string | null
+  image?: ApiMedia | null
+  layout: DestinationSectionLayout
+  visible: boolean
+  order: number
+  items: ApiSectionItem[]
+}
+
+export interface ApiUserRef {
+  id: string
+  name: string
+  email: string
+}
+
+export interface ApiMedia {
+  id: string
+  filename: string
+  mimeType: string
+  filesize: number
+  width?: number | null
+  height?: number | null
+  url: string
+  alt: string
+  createdAt?: string
+}
+
+export interface ApiGalleryItem {
+  id: string
+  mediaId: string
+  image: ApiMedia
+}
+
+export interface ApiLinkedPackage {
+  id: string
+  title: string
+  slug: string
+  identifier: string
+  days: number
+  nights: number
+  status: PublishingStatus
+  collection: string
+  startingPrice: number
+  isEnquiryOnlyPrice?: boolean
+  priceBasis?: string
+  accommodationCategory?: string
+  coverImage?: ApiMedia | null
+  destinationId?: string | null
+  destinationName?: string | null
+}
+
+export interface ApiDestination {
+  id: string
+  name: string
+  slug: string
+  type: DestinationType
+  countryOrRegion: string
+  category: string
+  shortDescription: string
+  introduction: string
+  bestTime: string
+  showBestTime: boolean
+  recommendedDuration: string
+  showRecommendedDuration: boolean
+  featured: boolean
+  addToHomePage: boolean
+  homePageVisible: boolean
+  homePageOrder: number
+  tags: string[]
+  showTags: boolean
+  status: PublishingStatus
+  heroImageId: string | null
+  heroImage: ApiMedia | null
+  gallery: ApiGalleryItem[]
+  attractions: Array<{ id: string; name: string; description?: string }>
+  travelTips: Array<{ id: string; text: string }>
+  pageSections: ApiPageSection[]
+  packages: ApiLinkedPackage[]
+  packageCount: number
+  createdById: string | null
+  createdBy: ApiUserRef | null
+  updatedById: string | null
+  updatedBy: ApiUserRef | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DestinationFormPayload {
+  name: string
+  slug: string
+  countryOrRegion: string
+  type: DestinationType
+  shortDescription?: string | null
+  introduction?: string | null
+  heroImageId?: string | null
+  gallery?: Array<{ id?: string; image: string }>
+  bestTime?: string | null
+  showBestTime?: boolean
+  recommendedDuration?: string | null
+  showRecommendedDuration?: boolean
+  status: PublishingStatus
+  tags?: string[]
+  showTags?: boolean
+  addToHomePage?: boolean
+  packageIds?: string[]
+  pageSections?: Array<{
+    id: string
+    sectionType: DestinationSectionType
+    title: string
+    subtitle: string
+    showSubtitle: boolean
+    description: string
+    imageId: string | null
+    layout: DestinationSectionLayout
+    visible: boolean
+    order: number
+    items: Array<{
+      id: string
+      title: string
+      description: string
+      imageId: string | null
+      location: string
+      websiteUrl: string
+      category: string
+      startDate: string
+      endDate: string
+      timing: string
+      visible: boolean
+      fieldVisibility: ApiSectionItemFieldVisibility
+      customFields: ApiSectionCustomField[]
+    }>
+  }>
+}
+
+export interface ApiActivityLog {
+  id: string
+  action: string
+  entityType: string
+  entityId: string | null
+  description: string
+  metadata?: unknown
+  ipAddress: string
+  performedBy: string
+  performedByEmail: string | null
+  createdAt: string
+  isRealDbRecord: boolean
+}
+
+export class ApiError extends Error {
+  status: number
+  details?: Record<string, unknown>
+
+  constructor(message: string, status: number, details?: Record<string, unknown>) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.details = details
+  }
+}
+
+async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers || {}),
+    },
+    ...init,
+  })
+
+  const contentType = res.headers.get('content-type') || ''
+  const data = contentType.includes('application/json') ? await res.json() : null
+
+  if (!res.ok) {
+    if (res.status === 401 && typeof window !== 'undefined' && window.location.pathname !== '/login') {
+      localStorage.removeItem('escapde_admin_auth')
+      window.location.href = '/login'
+    }
+    throw new ApiError(
+      data?.error || `Request failed with status ${res.status}`,
+      res.status,
+      data || undefined,
+    )
+  }
+
+  return data as T
+}
+
+export const authApi = {
+  login(email: string, password: string) {
+    return apiFetch<{ user: ApiUserRef & { role: string } }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    })
+  },
+  logout() {
+    return apiFetch<{ success: boolean }>('/api/auth/logout', { method: 'POST' })
+  },
+  me() {
+    return apiFetch<{ user: ApiUserRef & { role: string } }>('/api/auth/me')
+  },
+}
+
+export const destinationsApi = {
+  list(params?: { search?: string; country?: string; type?: string; status?: string }) {
+    const query = new URLSearchParams()
+    if (params?.search) query.set('search', params.search)
+    if (params?.country && params.country !== 'all') query.set('country', params.country)
+    if (params?.type && params.type !== 'all') query.set('type', params.type)
+    if (params?.status && params.status !== 'ALL') query.set('status', params.status)
+    const qs = query.toString()
+    return apiFetch<{
+      destinations: ApiDestination[]
+      countries: string[]
+      stats: {
+        total: number
+        published: number
+        draft: number
+        archived: number
+        homePageSelected: number
+      }
+    }>(`/api/destinations${qs ? `?${qs}` : ''}`)
+  },
+  get(id: string) {
+    return apiFetch<{ destination: ApiDestination }>(`/api/destinations/${id}`)
+  },
+  create(payload: DestinationFormPayload) {
+    return apiFetch<{ destination: ApiDestination }>('/api/destinations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  update(id: string, payload: Partial<DestinationFormPayload>) {
+    return apiFetch<{ destination: ApiDestination }>(`/api/destinations/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+  publish(id: string) {
+    return apiFetch<{ destination: ApiDestination }>(`/api/destinations/${id}/publish`, {
+      method: 'POST',
+    })
+  },
+  archive(id: string) {
+    return apiFetch<{ destination: ApiDestination }>(`/api/destinations/${id}/archive`, {
+      method: 'POST',
+    })
+  },
+  bulkArchive(ids: string[]) {
+    return apiFetch<{ archivedCount: number; ids: string[] }>('/api/destinations/bulk-archive', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    })
+  },
+  remove(id: string) {
+    return apiFetch<{ success: boolean; deletedId: string }>(`/api/destinations/${id}`, {
+      method: 'DELETE',
+    })
+  },
+}
+
+export const homepageDestinationsApi = {
+  get() {
+    return apiFetch<{
+      limit: number
+      selectedDestinations: ApiDestination[]
+      eligibleDestinations: ApiDestination[]
+    }>('/api/homepage-destinations')
+  },
+  add(destinationId: string) {
+    return apiFetch<{ destination: ApiDestination }>('/api/homepage-destinations/add', {
+      method: 'POST',
+      body: JSON.stringify({ destinationId }),
+    })
+  },
+  remove(destinationId: string) {
+    return apiFetch<{ success: boolean; removedId: string }>('/api/homepage-destinations/remove', {
+      method: 'POST',
+      body: JSON.stringify({ destinationId }),
+    })
+  },
+  reorder(orderedIds: string[]) {
+    return apiFetch<{ success: boolean; orderedIds: string[] }>('/api/homepage-destinations/reorder', {
+      method: 'PATCH',
+      body: JSON.stringify({ orderedIds }),
+    })
+  },
+  setVisibility(id: string, homePageVisible: boolean) {
+    return apiFetch<{ destination: ApiDestination }>(`/api/homepage-destinations/${id}/visibility`, {
+      method: 'PATCH',
+      body: JSON.stringify({ homePageVisible }),
+    })
+  },
+  setLimit(limit: number) {
+    return apiFetch<{ limit: number }>('/api/homepage-destinations/limit', {
+      method: 'PATCH',
+      body: JSON.stringify({ limit }),
+    })
+  },
+}
+
+export const packagesApi = {
+  list() {
+    return apiFetch<{ packages: ApiLinkedPackage[] }>('/api/packages')
+  },
+}
+
+export const mediaApi = {
+  list() {
+    return apiFetch<{ media: ApiMedia[] }>('/api/media')
+  },
+  async uploadFile(file: File, alt?: string) {
+    const dataBase64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result || ''))
+      reader.onerror = () => reject(new Error('Failed to read selected file.'))
+      reader.readAsDataURL(file)
+    })
+
+    return apiFetch<{ media: ApiMedia }>('/api/media/upload', {
+      method: 'POST',
+      body: JSON.stringify({
+        filename: file.name,
+        mimeType: file.type || 'image/jpeg',
+        alt: alt?.trim() || file.name.replace(/\.[^.]+$/, ''),
+        dataBase64,
+      }),
+    })
+  },
+}
+
+export const activityLogsApi = {
+  list(entityType?: string) {
+    const qs = entityType ? `?entityType=${encodeURIComponent(entityType)}` : ''
+    return apiFetch<{ logs: ApiActivityLog[] }>(`/api/activity-logs${qs}`)
+  },
+}

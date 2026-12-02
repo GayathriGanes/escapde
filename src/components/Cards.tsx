@@ -1,13 +1,18 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { Destination, Media, Package } from '@/payload-types'
+import type { PublicDestination } from '@/lib/travel-data'
 import { ArrowIcon } from './icons'
 
 export function mediaValue(value: string | Media | null | undefined) {
   return typeof value === 'object' && value?.url ? value : null
 }
 
-export function DestinationCard({ destination }: { destination: Destination }) {
+function formatDestinationType(type: string) {
+  return type === 'european' ? 'European countries' : type
+}
+
+export function DestinationCard({ destination }: { destination: Destination | PublicDestination }) {
   const image = mediaValue(destination.heroImage)
   return (
     <article className="group overflow-hidden rounded-[1.75rem] bg-white shadow-[0_20px_60px_rgba(19,53,48,.08)]">
@@ -16,21 +21,21 @@ export function DestinationCard({ destination }: { destination: Destination }) {
           {image && (
             <Image
               src={image.url!}
-              alt={image.alt}
+              alt={image.alt || destination.name}
               fill
               sizes="(max-width:768px) 100vw, 33vw"
               className="object-cover transition duration-700 group-hover:scale-105"
             />
           )}
           <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-[#123a36]">
-            {destination.type}
+            {formatDestinationType(destination.type)}
           </span>
         </div>
         <div className="p-6">
           <p className="eyebrow">{destination.countryOrRegion}</p>
           <h3 className="font-display mt-2 text-3xl text-[#153b36]">{destination.name}</h3>
           <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#5d6764]">
-            {destination.shortDescription}
+            {destination.shortDescription || destination.introduction || ''}
           </p>
           <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#986c3d]">
             Explore destination <ArrowIcon className="size-4" />

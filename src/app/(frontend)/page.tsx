@@ -3,7 +3,9 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { DestinationCard, PackageCard, mediaValue } from '@/components/Cards'
 import { ArrowIcon } from '@/components/icons'
-import { getDestinations, getPackages } from '@/lib/travel-data'
+import { getDestinations, getHomepageDestinations, getPackages } from '@/lib/travel-data'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Personalised Holidays & Thoughtfully Mapped Journeys',
@@ -30,8 +32,15 @@ const experiences = [
 ]
 
 export default async function HomePage() {
-  const [destinations, packages] = await Promise.all([getDestinations(), getPackages()])
-  const hero = mediaValue(destinations.find((item) => item.slug === 'kerala')?.heroImage)
+  const [homepageData, allDestinations, packages] = await Promise.all([
+    getHomepageDestinations(),
+    getDestinations(),
+    getPackages(),
+  ])
+  const hero = mediaValue(
+    allDestinations.find((item) => item.slug === 'kerala')?.heroImage ??
+      homepageData.destinations[0]?.heroImage,
+  )
   return (
     <main>
       <section className="relative min-h-[82vh] overflow-hidden bg-[#123a36]">
@@ -82,12 +91,9 @@ export default async function HomePage() {
             copy="From breathtaking landscapes to vibrant cities, discover destinations waiting to become part of your story."
           />
           <div className="mt-12 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
-            {destinations
-              .filter((d) => d.featured)
-              .slice(0, 6)
-              .map((d) => (
-                <DestinationCard key={d.id} destination={d} />
-              ))}
+            {homepageData.destinations.map((d) => (
+              <DestinationCard key={d.id} destination={d} />
+            ))}
           </div>
           <div className="mt-10 text-center">
             <Link href="/destinations" className="btn-secondary">

@@ -60,7 +60,8 @@ function createPDF(lines: string[]) {
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const [item, settings] = await Promise.all([getPackage((await params).slug), getSiteSettings()])
   if (!item) return new Response('Not found', { status: 404 })
-  const destination = typeof item.destination === 'object' ? item.destination.name : ''
+  const destination =
+    item.destination && typeof item.destination === 'object' ? item.destination.name : ''
   const lines = [
     'ESCAPDE TRAVELS',
     settings.tagline,

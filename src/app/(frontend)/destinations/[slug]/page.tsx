@@ -3,19 +3,18 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PackageCard, mediaValue } from '@/components/Cards'
-import { getDestination, getDestinations, getPackages } from '@/lib/travel-data'
+import { DestinationSections } from '@/components/DestinationSections'
+import { getDestination, getPackages } from '@/lib/travel-data'
 
-export async function generateStaticParams() {
-  return (await getDestinations()).map((item) => ({ slug: item.slug }))
-}
-export const dynamicParams = false
+export const dynamic = 'force-dynamic'
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const item = await getDestination((await params).slug)
-  return item ? { title: item.name, description: item.shortDescription } : {}
+  return item ? { title: item.name, description: item.shortDescription || item.introduction || undefined } : {}
 }
 export default async function DestinationDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
@@ -23,15 +22,24 @@ export default async function DestinationDetail({ params }: { params: Promise<{ 
   if (!item) notFound()
   const image = mediaValue(item.heroImage)
   const related = packages.filter(
-    (pkg) => typeof pkg.destination === 'object' && pkg.destination.id === item.id,
+    (pkg) => typeof pkg.destination === 'object' && pkg.destination !== null && pkg.destination.id === item.id,
   )
+  const typeLabel = item.type === 'european' ? 'European countries' : item.type
+  const descriptionText = item.introduction || item.shortDescription
+  const showBestTime = item.showBestTime !== false && Boolean(item.bestTime?.trim())
+  const showRecommendedDuration =
+    item.showRecommendedDuration !== false && Boolean(item.recommendedDuration?.trim())
+  const showTags = item.showTags !== false && Array.isArray(item.tags) && item.tags.length > 0
+  const pageSections = Array.isArray(item.pageSections) ? item.pageSections : []
+  const hasPageSections = pageSections.length > 0
+  const hasVisiblePlanningNotes = showBestTime || showRecommendedDuration || showTags
   return (
     <main>
       <section className="relative min-h-[70vh] overflow-hidden bg-[#123a36]">
         {image && (
           <Image
             src={image.url!}
-            alt={image.alt}
+            alt={image.alt || item.name}
             fill
             priority
             sizes="100vw"
@@ -42,54 +50,107 @@ export default async function DestinationDetail({ params }: { params: Promise<{ 
         <div className="relative mx-auto flex min-h-[70vh] max-w-[1440px] items-end px-5 pb-16 md:px-10">
           <div className="max-w-4xl text-white">
             <p className="text-xs font-bold uppercase tracking-[.25em] text-[#e0d2b4]">
-              {item.countryOrRegion} · {item.type}
+              {item.countryOrRegion} · {typeLabel}
             </p>
             <h1 className="font-display mt-4 text-[clamp(4rem,10vw,8rem)] leading-[.8]">
               {item.name}
             </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-white/75">{item.introduction}</p>
+            {descriptionText && (
+              <p className="mt-6 max-w-2xl text-lg leading-8 text-white/75">{descriptionText}</p>
+            )}
+            {showTags && (
+              <div className="mt-6 flex flex-wrap gap-2">
+                {item.tags!.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-white/25 bg-white/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#f3ead6] backdrop-blur-xs"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>
       <section className="section-shell">
         <div className="mx-auto grid max-w-[1200px] gap-12 lg:grid-cols-[1.4fr_.6fr]">
           <div>
-            <p className="eyebrow">Sample destination overview</p>
-            <h2 className="section-title mt-4">What might your journey include?</h2>
-            <div className="mt-9 grid gap-5 md:grid-cols-2">
-              {item.attractions?.length
-                ? item.attractions.map((a) => (
-                    <div key={a.id} className="rounded-2xl bg-white p-6">
-                      <h3 className="font-display text-2xl text-[#153b36]">{a.name}</h3>
-                      <p className="mt-2 text-sm leading-6 text-[#60706c]">{a.description}</p>
-                    </div>
-                  ))
-                : item.highlights?.map((h) => (
-                    <div key={h.id} className="rounded-2xl bg-white p-6">
-                      <h3 className="font-display text-2xl text-[#153b36]">{h.text}</h3>
-                      <p className="mt-2 text-sm text-[#60706c]">
-                        Illustrative highlight; details will be confirmed during planning.
+            {hasPageSections ? (
+              <DestinationSections sections={pageSections} />
+            ) : (
+              <>
+                <p className="eyebrow">Destination overview</p>
+                <h2 className="section-title mt-4">What might your journey include?</h2>
+                <div className="mt-9 grid gap-5 md:grid-cols-2">
+                  {item.attractions?.length ? (
+                    item.attractions.map((a) => (
+                      <div key={a.id} className="rounded-2xl bg-white p-6">
+                        <h3 className="font-display text-2xl text-[#153b36]">{a.name}</h3>
+                        <p className="mt-2 text-sm leading-6 text-[#60706c]">{a.description}</p>
+                      </div>
+                    ))
+                  ) : item.highlights?.length ? (
+                    item.highlights.map((h) => (
+                      <div key={h.id} className="rounded-2xl bg-white p-6">
+                        <h3 className="font-display text-2xl text-[#153b36]">{h.text}</h3>
+                        <p className="mt-2 text-sm text-[#60706c]">
+                          Illustrative highlight; details will be confirmed during planning.
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="rounded-2xl bg-white p-6 md:col-span-2">
+                      <h3 className="font-display text-2xl text-[#153b36]">
+                        Tailored experiences in {item.name}
+                      </h3>
+                      <p className="mt-2 text-sm leading-6 text-[#60706c]">
+                        {descriptionText ||
+                          `Speak with our travel planners to shape a custom itinerary across ${item.name} around your pace and preferences.`}
                       </p>
                     </div>
-                  ))}
-            </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
-          <aside className="rounded-[1.5rem] bg-[#edf1eb] p-7">
+          <aside className="h-fit rounded-[1.5rem] bg-[#edf1eb] p-7">
             <p className="eyebrow">Planning notes</p>
-            <dl className="mt-6 grid gap-6 text-sm">
-              <div>
-                <dt className="font-bold text-[#153b36]">Best time to visit</dt>
-                <dd className="mt-1 leading-6 text-[#60706c]">
-                  {item.bestTime || 'To be tailored to your interests.'}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-bold text-[#153b36]">Recommended duration</dt>
-                <dd className="mt-1 text-[#60706c]">
-                  {item.recommendedDuration || 'Discuss with our planners.'}
-                </dd>
-              </div>
-            </dl>
+            {hasVisiblePlanningNotes ? (
+              <dl className="mt-6 grid gap-6 text-sm">
+                {showBestTime && (
+                  <div>
+                    <dt className="font-bold text-[#153b36]">Best time to visit</dt>
+                    <dd className="mt-1 leading-6 text-[#60706c]">{item.bestTime}</dd>
+                  </div>
+                )}
+                {showRecommendedDuration && (
+                  <div>
+                    <dt className="font-bold text-[#153b36]">Recommended duration</dt>
+                    <dd className="mt-1 text-[#60706c]">{item.recommendedDuration}</dd>
+                  </div>
+                )}
+                {showTags && (
+                  <div>
+                    <dt className="font-bold text-[#153b36]">Travel styles & tags</dt>
+                    <dd className="mt-2 flex flex-wrap gap-1.5">
+                      {item.tags!.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-[#153b36]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            ) : (
+              <p className="mt-4 text-sm leading-6 text-[#60706c]">
+                Personalised planning guidance for {item.name} is tailored around your travel dates.
+              </p>
+            )}
             <Link href="/plan-your-trip" className="btn-primary mt-8 w-full">
               Customise this trip
             </Link>

@@ -1,0 +1,205 @@
+import React, { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Menu,
+  Search,
+  Bell,
+  Database,
+  Plus,
+  Compass,
+  User,
+  Shield,
+  LogOut,
+} from 'lucide-react';
+import { authApi } from '../../lib/api';
+
+interface HeaderProps {
+  onMenuClick: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+
+  // Map route to friendly title & breadcrumbs
+  const getPageInfo = (pathname: string) => {
+    switch (pathname) {
+      case '/':
+      case '/dashboard':
+        return { title: 'Operational Overview', subtitle: 'Real-time performance, enquiries & travel portfolio' };
+      case '/destinations':
+        return { title: 'Destinations Directory', subtitle: 'Manage domestic and international destinations' };
+      case '/packages':
+        return { title: 'Travel Packages', subtitle: 'Curated itineraries, pricing & seasonal collections' };
+      case '/itineraries':
+        return { title: 'Itinerary Timeline Explorer', subtitle: 'Day-by-day sightseeing, meals & accommodation' };
+      case '/media':
+        return { title: 'Media Asset Library', subtitle: 'High-resolution travel photography & banner assets' };
+      case '/enquiries':
+        return { title: 'Customer Enquiries & Leads', subtitle: 'Client trip requests and offline coordination pipeline' };
+      case '/quotations':
+        return { title: 'Quotations & Estimates', subtitle: 'Generate, send and track handcrafted trip estimates' };
+      case '/customers':
+        return { title: 'Customer Directory', subtitle: 'Client preferences, contact history & notes' };
+      case '/follow-ups':
+        return { title: 'Follow-ups & Client Tasks', subtitle: 'Scheduled calls, quotation reminders & deadlines' };
+      case '/content':
+        return { title: 'Website Content', subtitle: 'Manage homepage sections, testimonials & FAQ copy' };
+      case '/analytics':
+        return { title: 'Travel Portfolio & Demand Analytics', subtitle: 'Destination popularity, enquiry trends & seasonality' };
+      case '/settings':
+        return { title: 'Website & Brand Settings', subtitle: 'Brand profile, contact channels & SEO defaults' };
+      case '/activity-logs':
+        return { title: 'Administrative Activity Logs', subtitle: 'Immutable audit trail of all administrative actions' };
+      case '/profile':
+        return { title: 'Super Admin Profile', subtitle: 'Account security, authentication & credentials' };
+      default:
+        return { title: 'Admin Console', subtitle: 'Escapde Travels Administration' };
+    }
+  };
+
+  const pageInfo = getPageInfo(location.pathname);
+
+  return (
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#DDD6CB] bg-[#FFFDFC]/95 px-4 sm:px-6 backdrop-blur-md">
+      {/* Left section: Mobile menu trigger + Page Title */}
+      <div className="flex items-center gap-3 sm:gap-4">
+        <button
+          onClick={onMenuClick}
+          className="rounded-lg p-2 text-[#746B60] hover:bg-[#F2EEE7] hover:text-[#29271F] lg:hidden"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        <div>
+          <h1 className="text-base sm:text-lg font-bold tracking-tight text-[#29271F] font-display">
+            {pageInfo.title}
+          </h1>
+          <p className="hidden sm:block text-xs text-[#746B60]">
+            {pageInfo.subtitle}
+          </p>
+        </div>
+      </div>
+
+      {/* Right section: System Badge, Quick Action, Notifications, User Menu */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        {/* PostgreSQL 16 connection badge */}
+        <div className="hidden md:flex items-center gap-2 rounded-full border border-[#D4DFB1] bg-[#F6F8EF] px-3 py-1 text-xs font-semibold text-[#505C28]">
+          <Database className="h-3.5 w-3.5" />
+          <span>PostgreSQL 16 Connected</span>
+        </div>
+
+        {/* Global Search trigger */}
+        <button
+          onClick={() => navigate('/enquiries')}
+          className="flex items-center gap-2 rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] px-3 py-1.5 text-xs text-[#746B60] hover:border-[#8E8476] hover:text-[#29271F] transition-colors"
+        >
+          <Search className="h-3.5 w-3.5 text-[#8E8476]" />
+          <span className="hidden sm:inline">Search enquiries, packages...</span>
+        </button>
+
+        {/* Quick Action Button - Journey Bronze */}
+        <NavLink
+          to="/quotations"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] hover:bg-[#74481E] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] transition-colors shadow-xs"
+        >
+          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+          <span>New Quote</span>
+        </NavLink>
+
+        {/* Notification Bell */}
+        <div className="relative">
+          <button
+            onClick={() => setShowNotifications(!showNotifications)}
+            className="relative rounded-lg p-2 text-[#746B60] hover:bg-[#F2EEE7] hover:text-[#29271F] transition-colors"
+          >
+            <Bell className="h-4 w-4" />
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#915C27]" />
+          </button>
+
+          {showNotifications && (
+            <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-[#DDD6CB] bg-[#FFFDFC] p-4 shadow-xl z-50 text-[#29271F]">
+              <div className="flex items-center justify-between border-b border-[#E8E2D8] pb-2">
+                <span className="text-xs font-bold text-[#29271F]">Notifications</span>
+                <span className="text-[10px] text-[#915C27] font-semibold bg-[#FBF6EF] px-2 py-0.5 rounded-full border border-[#E8CDA9]">3 Pending</span>
+              </div>
+              <div className="mt-3 space-y-2 text-xs">
+                <div className="rounded-xl bg-[#FAF8F4] border border-[#E8E2D8] p-2.5">
+                  <p className="font-semibold text-[#29271F]">High Priority Follow-up</p>
+                  <p className="text-[#746B60] text-[11px] mt-0.5">Call Arun Sharma re: Swiss pass upgrade</p>
+                  <span className="text-[10px] text-[#82520F] font-semibold">Due in 2 hours</span>
+                </div>
+                <div className="rounded-xl bg-[#FAF8F4] border border-[#E8E2D8] p-2.5">
+                  <p className="font-semibold text-[#29271F]">New Enquiry Received</p>
+                  <p className="text-[#746B60] text-[11px] mt-0.5">Karthik Rajendran requested Kashmir Retreat</p>
+                  <span className="text-[10px] text-[#746B60]">1 hour ago</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Super Admin User Dropdown */}
+        <div className="relative">
+          <button
+            onClick={() => setShowUserMenu(!showUserMenu)}
+            className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-[#F2EEE7] transition-colors border border-transparent hover:border-[#DDD6CB]"
+          >
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#915C27] text-xs font-bold text-[#FFFDFC]">
+              SA
+            </div>
+            <span className="hidden sm:block text-xs font-semibold text-[#29271F]">
+              Super Admin
+            </span>
+          </button>
+
+          {showUserMenu && (
+            <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-[#DDD6CB] bg-[#FFFDFC] p-2 shadow-xl z-50 text-[#29271F]">
+              <div className="border-b border-[#E8E2D8] px-3 py-2 bg-[#FAF8F4] rounded-xl mb-1">
+                <p className="text-xs font-bold text-[#29271F]">Super Admin</p>
+                <p className="text-[11px] text-[#746B60]">bookingbyescapde@gmail.com</p>
+                <span className="mt-1 inline-flex items-center gap-1 rounded bg-[#EAF0D8] px-1.5 py-0.5 text-[10px] font-semibold text-[#3C451F] border border-[#D4DFB1]">
+                  <Shield className="h-2.5 w-2.5" /> SUPER_ADMIN
+                </span>
+              </div>
+              <div className="space-y-0.5">
+                <NavLink
+                  to="/profile"
+                  onClick={() => setShowUserMenu(false)}
+                  className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-[#514A41] hover:bg-[#F2EEE7] hover:text-[#29271F]"
+                >
+                  <User className="h-3.5 w-3.5 text-[#8E8476]" />
+                  Profile & Security
+                </NavLink>
+                <NavLink
+                  to="/settings"
+                  onClick={() => setShowUserMenu(false)}
+                  className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-[#514A41] hover:bg-[#F2EEE7] hover:text-[#29271F]"
+                >
+                  <Compass className="h-3.5 w-3.5 text-[#8E8476]" />
+                  Website Settings
+                </NavLink>
+                <button
+                  onClick={async () => {
+                    try {
+                      await authApi.logout();
+                    } finally {
+                      localStorage.removeItem('escapde_admin_auth');
+                      navigate('/login');
+                    }
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-[#A33E32] hover:bg-[#FCF0ED]"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};

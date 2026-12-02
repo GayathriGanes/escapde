@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+@theme {
+  /* 01 Journey bronze — primary brand */
+  --color-bronze-50: #FBF6EF;
+  --color-bronze-100: #F4E7D5;
+  --color-bronze-200: #E8CDA9;
+  --color-bronze-300: #D7AB77;
+  --color-bronze-400: #BE854A;
+  --color-bronze-500: #A86C31;
+  --color-bronze-600: #915C27;
+  --color-bronze-700: #74481E;
+  --color-bronze-800: #593718;
+  --color-bronze-900: #3D2612;
+
+  /* 02 Botanical olive — secondary brand */
+  --color-olive-50: #F6F8EF;
+  --color-olive-100: #EAF0D8;
+  --color-olive-200: #D4DFB1;
+  --color-olive-300: #B8C983;
+  --color-olive-400: #96AA59;
+  --color-olive-500: #7C8E40;
+  --color-olive-600: #647332;
+  --color-olive-700: #505C28;
+  --color-olive-800: #3C451F;
+  --color-olive-900: #292F17;
+
+  /* 03 Sandstone neutrals */
+  --color-sandstone-50: #FFFDFC;
+  --color-sandstone-100: #FAF8F4;
+  --color-sandstone-200: #F2EEE7;
+  --color-sandstone-300: #E8E2D8;
+  --color-sandstone-400: #DDD6CB;
+  --color-sandstone-500: #BDB3A5;
+  --color-sandstone-600: #8E8476;
+  --color-sandstone-700: #746B60;
+  --color-sandstone-800: #514A41;
+  --color-sandstone-900: #29271F;
+
+  /* Decorative accent */
+  --color-gold-accent: #D4AF6A;
+
+  /* Status Colors */
+  --color-status-success: #505C28;
+  --color-status-success-bg: #F6F8EF;
+  --color-status-warning: #82520F;
+  --color-status-warning-bg: #FAF3E4;
+  --color-status-error: #A33E32;
+  --color-status-error-bg: #FCF0ED;
+  --color-status-info: #2D6467;
+  --color-status-info-bg: #EDF5F4;
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #FAF8F4;
+    color: #29271F;
+  }
+
+  /* Custom input focus ring per design spec: 2px bronze ring with 2px surface gap */
+  input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: none;
+    border-color: #915C27;
+    box-shadow: 0 0 0 2px #FFFDFC, 0 0 0 4px #915C27;
+  }
+}
+
+/* Custom scrollbars for light sandstone dashboard */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F2EEE7;
+}
+::-webkit-scrollbar-thumb {
+  background: #BDB3A5;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #8E8476;
+}

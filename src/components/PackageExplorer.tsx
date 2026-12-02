@@ -19,7 +19,8 @@ export function PackageExplorer({ packages }: { packages: Package[] }) {
   const filtered = useMemo(
     () =>
       packages.filter((item) => {
-        const destination = typeof item.destination === 'object' ? item.destination.name : ''
+        const destination =
+          item.destination && typeof item.destination === 'object' ? item.destination.name : ''
         if (query && !`${item.title} ${destination}`.toLowerCase().includes(query.toLowerCase()))
           return false
         if (travelType && item.travelType !== travelType) return false

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { DestinationExplorer } from '@/components/DestinationExplorer'
 import { PageHero } from '@/components/PageHero'
 import { getDestinations } from '@/lib/travel-data'
+export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'International Destinations' }
 export default async function Page() {
   return (

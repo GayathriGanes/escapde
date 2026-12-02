@@ -7,10 +7,7 @@ import { EnquiryForm } from '@/components/EnquiryForm'
 import { Itinerary } from '@/components/Itinerary'
 import { getPackage, getPackages } from '@/lib/travel-data'
 
-export async function generateStaticParams() {
-  return (await getPackages()).map((item) => ({ slug: item.slug }))
-}
-export const dynamicParams = false
+export const dynamic = 'force-dynamic'
 export async function generateMetadata({
   params,
 }: {
@@ -30,7 +27,10 @@ export default async function PackageDetail({ params }: { params: Promise<{ slug
       (p) =>
         p.id !== item.id &&
         (p.collection === item.collection ||
-          (typeof p.destination === 'object' && p.destination.id === destination?.id)),
+          (p.destination &&
+            typeof p.destination === 'object' &&
+            destination &&
+            p.destination.id === destination.id)),
     )
     .slice(0, 3)
   return (

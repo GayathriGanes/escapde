@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { ArrowIcon } from '@/components/icons'
 import { getDestinations, getPackages } from '@/lib/travel-data'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'Visual Sitemap',
   description:

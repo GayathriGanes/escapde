@@ -19,11 +19,16 @@ export function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#123a36]/95 text-white backdrop-blur-xl">
       <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 lg:px-10">
-        <Link href="/" className="group leading-none" aria-label="Escapde Travels home">
-          <span className="font-display block text-2xl tracking-tight">Escapde</span>
-          <span className="block text-[9px] font-semibold uppercase tracking-[.32em] text-[#d8c9a7]">
-            Travels
-          </span>
+        <Link href="/" className="group flex items-center gap-3 leading-none" aria-label="Escapde Travels home">
+          <div className="size-10 overflow-hidden rounded-xl border border-[#d8c9a7]/30 shadow-xs shrink-0">
+            <img src="/logo.jpg" alt="Escapde Travels Logo" className="size-full object-cover" />
+          </div>
+          <div>
+            <span className="font-display block text-2xl tracking-tight">Escapde</span>
+            <span className="block text-[9px] font-semibold uppercase tracking-[.32em] text-[#d8c9a7]">
+              Travels
+            </span>
+          </div>
         </Link>
         <nav className="hidden items-center gap-7 text-sm lg:flex" aria-label="Primary navigation">
           {links.map(([label, href]) => (
@@ -86,7 +91,12 @@ export function Footer({ settings }: { settings: SiteSetting }) {
     <footer className="bg-[#0c2e2b] text-white">
       <div className="mx-auto grid max-w-[1440px] gap-12 px-5 py-16 md:grid-cols-2 lg:grid-cols-4 lg:px-10">
         <div>
-          <p className="font-display text-3xl">Escapde</p>
+          <div className="flex items-center gap-3">
+            <div className="size-10 overflow-hidden rounded-xl border border-[#d8c9a7]/30 shadow-xs shrink-0">
+              <img src="/logo.jpg" alt="Escapde Travels Logo" className="size-full object-cover" />
+            </div>
+            <p className="font-display text-3xl">Escapde</p>
+          </div>
           <p className="mt-2 text-xs uppercase tracking-[.2em] text-[#d8c9a7]">
             {settings.tagline}
           </p>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { PackageExplorer } from '@/components/PackageExplorer'
 import { PageHero } from '@/components/PageHero'
 import { getPackages } from '@/lib/travel-data'
+export const dynamic = 'force-dynamic'
 export const metadata: Metadata = {
   title: 'Tour Packages',
   description:
