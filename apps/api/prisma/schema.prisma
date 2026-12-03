@@ -213,7 +213,7 @@ model Destination {
 // ====================================================
 
 model Package {
-  id                    String                @id
+  id                    String                @id @default(uuid())
   title                 String
   slug                  String                @unique
   identifier            String                @unique
@@ -223,24 +223,25 @@ model Package {
   days                  Int
   nights                Int
   isEnquiryOnlyPrice    Boolean               @default(false)
+  showPrice             Boolean               @default(true)
   startingPrice         Decimal?              @db.Decimal(12, 2)
   priceBasis            PriceBasis
   accommodationCategory AccommodationCategory
   featured              Boolean               @default(false)
   status                PublishingStatus      @default(PUBLISHED)
 
-  coverImageId          String
-  coverImage            Media                 @relation("PackageCover", fields: [coverImageId], references: [id])
+  coverImageId          String?
+  coverImage            Media?                @relation("PackageCover", fields: [coverImageId], references: [id], onDelete: SetNull)
 
   destinationId         String?
   destination           Destination?          @relation(fields: [destinationId], references: [id], onDelete: Restrict)
 
-  highlights            Json
-  itinerary             Json
-  accommodation         Json
-  inclusions            Json
-  exclusions            Json
-  importantNotes        Json
+  highlights            Json                  @default("[]")
+  itinerary             Json                  @default("[]")
+  accommodation         Json                  @default("[]")
+  inclusions            Json                  @default("[]")
+  exclusions            Json                  @default("[]")
+  importantNotes        Json                  @default("[]")
 
   seoTitle              String?
   seoDescription        String?               @db.Text

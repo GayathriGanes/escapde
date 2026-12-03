@@ -66,13 +66,29 @@ export default async function PackageDetail({ params }: { params: Promise<{ slug
               </div>
             </div>
             <div className="rounded-2xl bg-white p-6 text-[#153b36]">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#71807c]">
-                Indicative from
-              </p>
-              <p className="font-display mt-1 text-4xl">
-                ₹{item.startingPrice.toLocaleString('en-IN')}
-              </p>
-              <p className="text-xs text-[#71807c]">{item.priceBasis.replace('-', ' ')}</p>
+              {item.showPrice !== false &&
+              item.startingPrice !== null &&
+              item.startingPrice > 0 ? (
+                <>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#71807c]">
+                    Indicative from
+                  </p>
+                  <p className="font-display mt-1 text-4xl">
+                    ₹{item.startingPrice.toLocaleString('en-IN')}
+                  </p>
+                  <p className="text-xs text-[#71807c]">{item.priceBasis.replace('-', ' ')}</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#71807c]">
+                    Bespoke Pricing
+                  </p>
+                  <p className="font-display mt-1 text-2xl">Available on enquiry</p>
+                  <p className="mt-1 text-xs text-[#71807c]">
+                    Custom quoted to your dates &amp; preferences
+                  </p>
+                </>
+              )}
               <a href="#enquire" className="btn-primary mt-5 w-full">
                 Enquire now
               </a>

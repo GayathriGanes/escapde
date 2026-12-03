@@ -81,3 +81,12 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #8E8476;
 }
+
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}

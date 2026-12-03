@@ -1,7 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import type { Destination, Media, Package } from '@/payload-types'
-import type { PublicDestination } from '@/lib/travel-data'
+import type { PublicDestination, PublicPackage } from '@/lib/travel-data'
 import { ArrowIcon } from './icons'
 
 export function mediaValue(value: string | Media | null | undefined) {
@@ -46,16 +46,20 @@ export function DestinationCard({ destination }: { destination: Destination | Pu
   )
 }
 
-export function PackageCard({ item }: { item: Package }) {
+export function PackageCard({ item }: { item: Package | PublicPackage }) {
   const image = mediaValue(item.coverImage)
-  const destination = typeof item.destination === 'object' ? item.destination : null
+  const destination = item.destination && typeof item.destination === 'object' ? item.destination : null
+  const showPrice =
+    (item as PublicPackage).showPrice !== false &&
+    item.startingPrice !== null &&
+    item.startingPrice > 0
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-[#183e3920] bg-white">
       <div className="relative aspect-[16/11] overflow-hidden bg-[#dcd6c9]">
         {image && (
           <Image
             src={image.url!}
-            alt={image.alt}
+            alt={image.alt || item.title}
             fill
             sizes="(max-width:768px) 100vw, 33vw"
             className="object-cover transition duration-700 group-hover:scale-105"
@@ -78,12 +82,19 @@ export function PackageCard({ item }: { item: Package }) {
           ))}
         </ul>
         <div className="mt-auto flex items-end justify-between border-t border-[#173d3815] pt-5">
-          <div>
-            <p className="text-[10px] uppercase tracking-widest text-[#78817f]">Indicative from</p>
-            <p className="font-display text-2xl text-[#153b36]">
-              ₹{item.startingPrice.toLocaleString('en-IN')}
-            </p>
-          </div>
+          {showPrice && item.startingPrice !== null ? (
+            <div>
+              <p className="text-[10px] uppercase tracking-widest text-[#78817f]">Indicative from</p>
+              <p className="font-display text-2xl text-[#153b36]">
+                ₹{item.startingPrice.toLocaleString('en-IN')}
+              </p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-[10px] uppercase tracking-widest text-[#78817f]">Pricing</p>
+              <p className="font-display text-lg text-[#153b36]">Available on enquiry</p>
+            </div>
+          )}
           <Link
             href={`/packages/${item.slug}`}
             className="inline-flex items-center gap-2 text-sm font-semibold text-[#986c3d]"

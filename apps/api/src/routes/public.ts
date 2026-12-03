@@ -22,6 +22,7 @@ const publicDestinationInclude = {
       status: true,
       collection: true,
       startingPrice: true,
+      showPrice: true,
       isEnquiryOnlyPrice: true,
       priceBasis: true,
       accommodationCategory: true,
@@ -125,7 +126,8 @@ router.get('/packages', async (_req, res) => {
         collection: pkg.collection.toLowerCase(),
         priceBasis: pkg.priceBasis.toLowerCase().replace('_', '-'),
         accommodationCategory: pkg.accommodationCategory.toLowerCase(),
-        startingPrice: pkg.startingPrice ? Number(pkg.startingPrice) : 0,
+        showPrice: pkg.showPrice,
+        startingPrice: pkg.showPrice && pkg.startingPrice ? Number(pkg.startingPrice) : null,
         destination: pkg.destination
           ? {
               ...pkg.destination,
@@ -167,7 +169,8 @@ router.get('/packages/:slug', async (req, res) => {
         collection: pkg.collection.toLowerCase(),
         priceBasis: pkg.priceBasis.toLowerCase().replace('_', '-'),
         accommodationCategory: pkg.accommodationCategory.toLowerCase(),
-        startingPrice: pkg.startingPrice ? Number(pkg.startingPrice) : 0,
+        showPrice: pkg.showPrice,
+        startingPrice: pkg.showPrice && pkg.startingPrice ? Number(pkg.startingPrice) : null,
         destination: pkg.destination
           ? {
               ...pkg.destination,

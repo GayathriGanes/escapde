@@ -109,6 +109,7 @@ export type DestinationWithRelations = Destination & {
       | 'status'
       | 'collection'
       | 'startingPrice'
+      | 'showPrice'
       | 'isEnquiryOnlyPrice'
       | 'priceBasis'
       | 'accommodationCategory'
@@ -294,7 +295,8 @@ export function serializeDestination(
     pageSections: resolvePageSections(dest.pageSections, mediaById),
     packages: (dest.packages ?? []).map((pkg) => ({
       ...pkg,
-      startingPrice: pkg.startingPrice ? Number(pkg.startingPrice) : 0,
+      showPrice: pkg.showPrice,
+      startingPrice: pkg.showPrice && pkg.startingPrice ? Number(pkg.startingPrice) : 0,
     })),
     packageCount: dest._count?.packages ?? dest.packages?.length ?? 0,
     createdById: dest.createdById,

@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import type { Package } from '@/payload-types'
+import type { PublicPackage } from '@/lib/travel-data'
 import { PackageCard } from './Cards'
 
-export function PackageExplorer({ packages }: { packages: Package[] }) {
+export function PackageExplorer({ packages }: { packages: (Package | PublicPackage)[] }) {
   const [query, setQuery] = useState('')
   const [travelType, setTravelType] = useState('')
   const [collection, setCollection] = useState('')
@@ -28,10 +29,13 @@ export function PackageExplorer({ packages }: { packages: Package[] }) {
         if (accommodation && item.accommodationCategory !== accommodation) return false
         if (duration === 'short' && item.days > 5) return false
         if (duration === 'long' && item.days <= 5) return false
-        if (budget === 'under50' && item.startingPrice >= 50000) return false
-        if (budget === '50to100' && (item.startingPrice < 50000 || item.startingPrice > 100000))
-          return false
-        if (budget === 'over100' && item.startingPrice <= 100000) return false
+        if (budget) {
+          const price = (item as PublicPackage).showPrice !== false ? item.startingPrice : null
+          if (price === null || price <= 0) return false
+          if (budget === 'under50' && price >= 50000) return false
+          if (budget === '50to100' && (price < 50000 || price > 100000)) return false
+          if (budget === 'over100' && price <= 100000) return false
+        }
         return true
       }),
     [packages, query, travelType, collection, accommodation, duration, budget],

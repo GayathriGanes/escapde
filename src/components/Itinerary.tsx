@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import type { Package } from '@/payload-types'
+import type { PublicPackage } from '@/lib/travel-data'
 
-export function Itinerary({ item }: { item: Package }) {
+export function Itinerary({ item }: { item: Package | PublicPackage }) {
   const [open, setOpen] = useState<number[]>([1])
   const allOpen = open.length === item.itinerary.length
   const toggleAll = () => setOpen(allOpen ? [] : item.itinerary.map((day) => day.day))

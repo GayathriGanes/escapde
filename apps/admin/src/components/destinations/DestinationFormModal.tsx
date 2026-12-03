@@ -27,7 +27,7 @@ import {
   type DestinationType,
   type PublishingStatus,
 } from '../../lib/api'
-import { Modal } from '../ui/Modal'
+import { Drawer } from '../ui/Drawer'
 import { DestinationPageBuilder } from './DestinationPageBuilder'
 import { VisibilityToggle } from './VisibilityToggle'
 import {
@@ -320,7 +320,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
   }
 
   return (
-    <Modal
+    <Drawer
       isOpen={isOpen}
       onClose={onClose}
       title={mode === 'create' ? 'Add New Destination' : `Edit Destination: ${initialDestination?.name}`}
@@ -329,9 +329,36 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
           ? 'Configure destination settings and design custom page sections in the Flexible Page Builder.'
           : `Destination ID: ${initialDestination?.id}`
       }
-      maxWidth="4xl"
+      maxWidth="5xl"
+      footer={
+        <div className="flex items-center justify-end gap-3">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onClose}
+            className="rounded-xl border border-[#8E8476] bg-[#FFFDFC] px-5 py-2.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="destination-editor-form"
+            disabled={isSaving}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-5 py-2.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>
+              {isSaving
+                ? 'Saving to PostgreSQL...'
+                : mode === 'create'
+                  ? 'Save Destination'
+                  : 'Save Changes'}
+            </span>
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-6 text-xs text-[#29271F]">
+      <form id="destination-editor-form" onSubmit={handleSubmit} className="space-y-6 text-xs text-[#29271F]">
         {/* Editor Mode Tabs: Settings vs Flexible Page Builder */}
         <div className="flex flex-wrap items-center gap-2 border-b border-[#E8E2D8] pb-3">
           <button
@@ -1051,33 +1078,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
         </section>
           </div>
         )}
-
-        {/* Actions Footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-[#E8E2D8] pt-4">
-          <button
-            type="button"
-            disabled={isSaving}
-            onClick={onClose}
-            className="rounded-xl border border-[#8E8476] bg-[#FFFDFC] px-5 py-2.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-5 py-2.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs disabled:opacity-50"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>
-              {isSaving
-                ? 'Saving to PostgreSQL...'
-                : mode === 'create'
-                  ? 'Save Destination'
-                  : 'Save Changes'}
-            </span>
-          </button>
-        </div>
       </form>
-    </Modal>
+    </Drawer>
   )
 }

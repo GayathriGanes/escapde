@@ -63,6 +63,12 @@ export interface PublicPageSection {
   items: PublicSectionItem[]
 }
 
+export interface PublicPackage extends Omit<Package, 'startingPrice' | 'destination'> {
+  destination?: Package['destination'] | null
+  startingPrice: number | null
+  showPrice?: boolean
+}
+
 export interface PublicDestination extends Omit<Destination, 'type' | 'heroImage' | 'shortDescription' | 'introduction'> {
   type: PublicDestinationType
   shortDescription?: string | null
@@ -189,21 +195,21 @@ export async function getDestination(slug: string): Promise<PublicDestination | 
   }
 }
 
-export async function getPackages(): Promise<Package[]> {
+export async function getPackages(): Promise<PublicPackage[]> {
   try {
-    const data = await fetchBackendJson<{ packages: Package[] }>('/api/public/packages')
+    const data = await fetchBackendJson<{ packages: PublicPackage[] }>('/api/public/packages')
     return data.packages
   } catch (err) {
     if (isNextDynamicUsageError(err)) throw err
     console.warn('[travel-data] Falling back to external packages API:', (err as Error).message)
-    const docs = await fetchFallbackCollection<Package>('packages', 'title')
+    const docs = await fetchFallbackCollection<PublicPackage>('packages', 'title')
     return docs.sort((a, b) => a.title.localeCompare(b.title))
   }
 }
 
-export async function getPackage(slug: string): Promise<Package | null> {
+export async function getPackage(slug: string): Promise<PublicPackage | null> {
   try {
-    const data = await fetchBackendJson<{ package: Package }>(
+    const data = await fetchBackendJson<{ package: PublicPackage }>(
       `/api/public/packages/${encodeURIComponent(slug)}`,
     )
     return data.package
@@ -218,7 +224,7 @@ export async function getPackage(slug: string): Promise<Package | null> {
     const res = await fetch(url.toString(), { headers: { Accept: 'application/json' }, cache: 'no-store' })
     if (!res.ok) return null
     const json = await res.json()
-    return (json.docs?.[0] as Package) ?? null
+    return (json.docs?.[0] as PublicPackage) ?? null
   }
 }
 

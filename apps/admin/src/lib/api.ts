@@ -85,6 +85,32 @@ export interface ApiGalleryItem {
   image: ApiMedia
 }
 
+export interface ApiTextEntry {
+  id: string
+  text: string
+}
+
+export interface ApiAccommodationStay {
+  id: string
+  name: string
+  category: string
+  nights: number
+  room: string
+}
+
+export interface ApiItineraryDay {
+  id: string
+  day: number
+  title: string
+  location: string
+  description: string
+  transfer: string | null
+  meals: string[]
+  activities: ApiTextEntry[]
+  accommodation: string | null
+  notes?: string | null
+}
+
 export interface ApiLinkedPackage {
   id: string
   title: string
@@ -95,12 +121,60 @@ export interface ApiLinkedPackage {
   status: PublishingStatus
   collection: string
   startingPrice: number
+  showPrice?: boolean
   isEnquiryOnlyPrice?: boolean
   priceBasis?: string
   accommodationCategory?: string
   coverImage?: ApiMedia | null
   destinationId?: string | null
   destinationName?: string | null
+}
+
+export interface ApiPackage extends ApiLinkedPackage {
+  travelType: 'domestic' | 'international'
+  summary: string
+  showPrice: boolean
+  isEnquiryOnlyPrice: boolean
+  priceBasis: 'per-person' | 'per-couple' | 'per-group'
+  accommodationCategory: 'smart' | 'comfort' | 'premium'
+  featured: boolean
+  coverImageId: string | null
+  coverImageFilename: string
+  destination: { id: string; name: string; slug: string; status: PublishingStatus } | null
+  highlights: ApiTextEntry[]
+  inclusions: ApiTextEntry[]
+  exclusions: ApiTextEntry[]
+  importantNotes: ApiTextEntry[]
+  accommodation: ApiAccommodationStay[]
+  itinerary: ApiItineraryDay[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface PackageFormPayload {
+  title: string
+  slug: string
+  identifier: string
+  destinationId?: string | null
+  travelType: 'domestic' | 'international'
+  collection: string
+  summary: string
+  days: number
+  nights: number
+  startingPrice?: number | null
+  showPrice: boolean
+  isEnquiryOnlyPrice: boolean
+  priceBasis: 'per-person' | 'per-couple' | 'per-group'
+  accommodationCategory: 'smart' | 'comfort' | 'premium'
+  featured?: boolean
+  status: PublishingStatus
+  coverImageId?: string | null
+  highlights?: ApiTextEntry[]
+  inclusions?: ApiTextEntry[]
+  exclusions?: ApiTextEntry[]
+  importantNotes?: ApiTextEntry[]
+  accommodation?: ApiAccommodationStay[]
+  itinerary?: ApiItineraryDay[]
 }
 
 export interface ApiDestination {
@@ -354,8 +428,42 @@ export const homepageDestinationsApi = {
 }
 
 export const packagesApi = {
-  list() {
-    return apiFetch<{ packages: ApiLinkedPackage[] }>('/api/packages')
+  list(params?: { search?: string; travelType?: string; collection?: string; status?: string }) {
+    const query = new URLSearchParams()
+    if (params?.search) query.set('search', params.search)
+    if (params?.travelType && params.travelType !== 'all') query.set('travelType', params.travelType)
+    if (params?.collection && params.collection !== 'all') query.set('collection', params.collection)
+    if (params?.status && params.status !== 'ALL') query.set('status', params.status)
+    const qs = query.toString()
+    return apiFetch<{
+      packages: ApiPackage[]
+      stats: { total: number; published: number; draft: number; archived: number }
+    }>(`/api/packages${qs ? `?${qs}` : ''}`)
+  },
+  get(id: string) {
+    return apiFetch<{ package: ApiPackage }>(`/api/packages/${id}`)
+  },
+  create(payload: PackageFormPayload) {
+    return apiFetch<{ package: ApiPackage }>('/api/packages', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  update(id: string, payload: Partial<PackageFormPayload>) {
+    return apiFetch<{ package: ApiPackage }>(`/api/packages/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+  publish(id: string) {
+    return apiFetch<{ package: ApiPackage }>(`/api/packages/${id}/publish`, {
+      method: 'POST',
+    })
+  },
+  archive(id: string) {
+    return apiFetch<{ package: ApiPackage }>(`/api/packages/${id}/archive`, {
+      method: 'POST',
+    })
   },
 }
 

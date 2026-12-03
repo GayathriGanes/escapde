@@ -233,6 +233,7 @@ const destinationInclude = {
       status: true,
       collection: true,
       startingPrice: true,
+      showPrice: true,
       isEnquiryOnlyPrice: true,
       priceBasis: true,
       accommodationCategory: true,
