@@ -1,7 +1,22 @@
 import type { Destination, Media, Package, SiteSetting } from '@/payload-types'
 
-const BACKEND_API_BASE = (process.env.API_BASE_URL || 'http://127.0.0.1:5000').replace(/\/$/, '')
-const LIVE_API_BASE = 'https://fit-grace-95694995.figma.site'
+const BACKEND_API_BASE = (
+  process.env.API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://127.0.0.1:5000'
+).replace(/\/$/, '')
+
+const DEFAULT_SITE_SETTINGS = {
+  id: 'site-settings',
+  brandName: 'Escapde Travels',
+  tagline: 'Where Every Journeys Perfectly Mapped',
+  phone: '+91 93427 31932',
+  email: 'bookingbyescapde@gmail.com',
+  instagram: '@escapde.planners',
+  address: '1836, Thadagam Road, Kovilmedu, Coimbatore, India.',
+  whatsapp: '+91 93427 31932',
+  businessHours: 'Mon - Sat, 10:00 AM - 7:00 PM IST',
+} as unknown as SiteSetting
 
 export type PublicDestinationType = 'domestic' | 'international' | 'european'
 
@@ -84,51 +99,6 @@ export interface PublicDestination extends Omit<Destination, 'type' | 'heroImage
   pageSections?: PublicPageSection[]
 }
 
-async function fetchBackendJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${BACKEND_API_BASE}${path}`, {
-    headers: { Accept: 'application/json' },
-    cache: 'no-store',
-  })
-  if (!res.ok) {
-    const err = new Error(`Backend request failed (${res.status}) for ${path}`) as Error & {
-      status?: number
-    }
-    err.status = res.status
-    throw err
-  }
-  return (await res.json()) as T
-}
-
-async function fetchFallbackCollection<T>(collection: string, sortParam?: string): Promise<T[]> {
-  const items: T[] = []
-  let page = 1
-  let hasNextPage = true
-
-  while (hasNextPage) {
-    const url = new URL(`/api/${collection}`, LIVE_API_BASE)
-    url.searchParams.set('limit', '100')
-    url.searchParams.set('page', String(page))
-    url.searchParams.set('depth', '2')
-    if (sortParam) url.searchParams.set('sort', sortParam)
-
-    const res = await fetch(url.toString(), {
-      headers: { Accept: 'application/json' },
-      cache: 'no-store',
-    })
-    if (!res.ok) {
-      throw new Error(`Fallback fetch failed for "${collection}": ${res.status}`)
-    }
-    const data = await res.json()
-    if (Array.isArray(data.docs)) {
-      items.push(...(data.docs as T[]))
-    }
-    hasNextPage = Boolean(data.hasNextPage)
-    page += 1
-  }
-
-  return items
-}
-
 function isNextDynamicUsageError(err: unknown): boolean {
   return Boolean(
     err &&
@@ -138,37 +108,51 @@ function isNextDynamicUsageError(err: unknown): boolean {
   )
 }
 
+async function fetchBackendJson<T>(path: string): Promise<T> {
+  const url = `${BACKEND_API_BASE}${path}`
+  let res: Response
+  try {
+    res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    })
+  } catch (err) {
+    if (isNextDynamicUsageError(err)) throw err
+    console.error(`[travel-data] Express API unreachable (${url}):`, (err as Error).message)
+    throw new Error(`Express API unreachable for ${path}: ${(err as Error).message}`)
+  }
+
+  if (!res.ok) {
+    const err = new Error(`Express API request failed (${res.status}) for ${path}`) as Error & {
+      status?: number
+    }
+    err.status = res.status
+    if (res.status !== 404) {
+      console.error(`[travel-data] Express API error ${res.status} for ${url}`)
+    }
+    throw err
+  }
+  return (await res.json()) as T
+}
+
+function isBuildPhase(): boolean {
+  return process.env.NEXT_PHASE === 'phase-production-build'
+}
+
 export async function getHomepageDestinations(): Promise<{
   limit: number
   destinations: PublicDestination[]
 }> {
-  try {
-    return await fetchBackendJson<{ limit: number; destinations: PublicDestination[] }>(
-      '/api/public/homepage-destinations',
-    )
-  } catch (err) {
-    if (isNextDynamicUsageError(err)) throw err
-    console.warn('[travel-data] Falling back to featured destinations:', (err as Error).message)
-    const all = await getDestinations()
-    return {
-      limit: 6,
-      destinations: all.filter((d) => d.featured).slice(0, 6),
-    }
-  }
+  return fetchBackendJson<{ limit: number; destinations: PublicDestination[] }>(
+    '/api/public/homepage-destinations',
+  )
 }
 
 export async function getDestinations(): Promise<PublicDestination[]> {
-  try {
-    const data = await fetchBackendJson<{ destinations: PublicDestination[] }>(
-      '/api/public/destinations',
-    )
-    return data.destinations
-  } catch (err) {
-    if (isNextDynamicUsageError(err)) throw err
-    console.warn('[travel-data] Falling back to external destinations API:', (err as Error).message)
-    const docs = await fetchFallbackCollection<PublicDestination>('destinations', 'name')
-    return docs.sort((a, b) => a.name.localeCompare(b.name))
-  }
+  const data = await fetchBackendJson<{ destinations: PublicDestination[] }>(
+    '/api/public/destinations',
+  )
+  return data.destinations
 }
 
 export async function getDestination(slug: string): Promise<PublicDestination | null> {
@@ -178,33 +162,17 @@ export async function getDestination(slug: string): Promise<PublicDestination | 
     )
     return data.destination
   } catch (err) {
-    if (isNextDynamicUsageError(err)) throw err
     const status = (err as { status?: number }).status
     if (status === 404) {
       return null
     }
-    console.warn(`[travel-data] Fallback lookup for destination "${slug}":`, (err as Error).message)
-    const url = new URL('/api/destinations', LIVE_API_BASE)
-    url.searchParams.set('where[slug][equals]', slug)
-    url.searchParams.set('depth', '2')
-    url.searchParams.set('limit', '1')
-    const res = await fetch(url.toString(), { headers: { Accept: 'application/json' }, cache: 'no-store' })
-    if (!res.ok) return null
-    const json = await res.json()
-    return (json.docs?.[0] as PublicDestination) ?? null
+    throw err
   }
 }
 
 export async function getPackages(): Promise<PublicPackage[]> {
-  try {
-    const data = await fetchBackendJson<{ packages: PublicPackage[] }>('/api/public/packages')
-    return data.packages
-  } catch (err) {
-    if (isNextDynamicUsageError(err)) throw err
-    console.warn('[travel-data] Falling back to external packages API:', (err as Error).message)
-    const docs = await fetchFallbackCollection<PublicPackage>('packages', 'title')
-    return docs.sort((a, b) => a.title.localeCompare(b.title))
-  }
+  const data = await fetchBackendJson<{ packages: PublicPackage[] }>('/api/public/packages')
+  return data.packages
 }
 
 export async function getPackage(slug: string): Promise<PublicPackage | null> {
@@ -214,32 +182,25 @@ export async function getPackage(slug: string): Promise<PublicPackage | null> {
     )
     return data.package
   } catch (err) {
-    if (isNextDynamicUsageError(err)) throw err
     const status = (err as { status?: number }).status
     if (status === 404) return null
-    const url = new URL('/api/packages', LIVE_API_BASE)
-    url.searchParams.set('where[slug][equals]', slug)
-    url.searchParams.set('depth', '2')
-    url.searchParams.set('limit', '1')
-    const res = await fetch(url.toString(), { headers: { Accept: 'application/json' }, cache: 'no-store' })
-    if (!res.ok) return null
-    const json = await res.json()
-    return (json.docs?.[0] as PublicPackage) ?? null
+    throw err
   }
 }
 
 export async function getSiteSettings(): Promise<SiteSetting> {
   try {
     const data = await fetchBackendJson<{ settings: SiteSetting | null }>('/api/public/site-settings')
-    if (data.settings) return data.settings
+    return data.settings ?? DEFAULT_SITE_SETTINGS
   } catch (err) {
     if (isNextDynamicUsageError(err)) throw err
-    // Fall back below
+    if (isBuildPhase()) {
+      console.warn(
+        '[travel-data] Using default site settings during production build phase:',
+        (err as Error).message,
+      )
+      return DEFAULT_SITE_SETTINGS
+    }
+    throw err
   }
-  const url = new URL('/api/globals/site-settings', LIVE_API_BASE)
-  const res = await fetch(url.toString(), { headers: { Accept: 'application/json' }, cache: 'no-store' })
-  if (!res.ok) {
-    throw new Error(`Failed to fetch global "site-settings": ${res.status}`)
-  }
-  return (await res.json()) as SiteSetting
 }

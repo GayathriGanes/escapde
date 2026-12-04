@@ -4,7 +4,9 @@ import cors from 'cors'
 import express, { type Express } from 'express'
 import activityLogsRouter from './routes/activityLogs.js'
 import authRouter from './routes/auth.js'
+import customersRouter from './routes/customers.js'
 import destinationsRouter from './routes/destinations.js'
+import enquiriesRouter from './routes/enquiries.js'
 import homepageDestinationsRouter from './routes/homepageDestinations.js'
 import mediaRouter, { serveMediaFileHandler } from './routes/media.js'
 import packagesRouter from './routes/packages.js'
@@ -44,6 +46,8 @@ app.use('/api/media', mediaRouter)
 app.use('/api/destinations', destinationsRouter)
 app.use('/api/homepage-destinations', homepageDestinationsRouter)
 app.use('/api/packages', packagesRouter)
+app.use('/api/enquiries', enquiriesRouter)
+app.use('/api/customers', customersRouter)
 app.use('/api/activity-logs', activityLogsRouter)
 app.use('/api/public', publicRouter)
 

@@ -75,9 +75,14 @@ export function EnquiryForm({
       )}
       {partnership && <Field label="Collaboration interest" name="collaborationInterest" />}
       <label className="grid gap-2 text-sm font-semibold text-[#23443f]">
-        {type === 'package' ? 'Additional requirements' : 'Message'}{' '}
-        <span className="text-[#986c3d]">*</span>
+        <span>
+          {type === 'package' ? 'Additional requirements' : 'Message'}{' '}
+          <span className="text-[#986c3d]">*</span>
+        </span>
         <textarea name="message" required rows={5} className="field resize-y" />
+        {state.errors?.message && (
+          <span className="text-xs font-normal text-red-700">{state.errors.message}</span>
+        )}
       </label>
       {state.message && !state.success && (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">

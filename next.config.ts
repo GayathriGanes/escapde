@@ -18,6 +18,17 @@ const makePublicPreviewOrigin = (() => {
   }
 })()
 
+const isRenderOrStandalone =
+  process.env.RENDER === 'true' ||
+  process.env.DISABLE_PAYLOAD === 'true' ||
+  (!process.env.FIGMA && !process.env.FIGMA_EID && process.env.NODE_ENV === 'production')
+
+const resolvedSiteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL || process.env.FIGMA_PUBLIC_URL || 'http://localhost:3000'
+
+const resolvedApiUrl =
+  process.env.NEXT_PUBLIC_API_URL || process.env.API_BASE_URL || ''
+
 const nextConfig: NextConfig = {
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {
@@ -25,13 +36,26 @@ const nextConfig: NextConfig = {
       '.js': ['.ts', '.tsx', '.js', '.jsx'],
       '.mjs': ['.mts', '.mjs'],
     }
+    if (isRenderOrStandalone) {
+      webpackConfig.resolve.alias = {
+        ...webpackConfig.resolve.alias,
+        '@payload-config': path.resolve(dirname, 'src/lib/payload-render-stub.ts'),
+      }
+    }
 
     return webpackConfig
   },
   turbopack: {
     root: path.resolve(dirname),
+    ...(isRenderOrStandalone
+      ? {
+          resolveAlias: {
+            '@payload-config': './src/lib/payload-render-stub.ts',
+          },
+        }
+      : {}),
   },
-  output: 'standalone',
+  ...(isRenderOrStandalone ? {} : { output: 'standalone' as const }),
   images: {
     loader: 'custom',
     loaderFile: './figma-image-loader.ts',
@@ -61,7 +85,8 @@ const nextConfig: NextConfig = {
     },
   },
   env: {
-    NEXT_PUBLIC_SITE_URL: process.env.FIGMA_PUBLIC_URL || 'http://localhost:3000',
+    NEXT_PUBLIC_SITE_URL: resolvedSiteUrl,
+    NEXT_PUBLIC_API_URL: resolvedApiUrl,
     // NOTE: Do not add FIGMA_OAUTH_CLIENT_SECRET, FIGMA_CONTENT_API_ACCESS_KEY,
     // or any other credential here. Values placed in `env` are inlined into
     // the JavaScript bundle by Next.js at build time and become readable by
@@ -77,4 +102,6 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default withPayload(nextConfig, { devBundleServerPackages: false })
+export default isRenderOrStandalone
+  ? nextConfig
+  : withPayload(nextConfig, { devBundleServerPackages: false })

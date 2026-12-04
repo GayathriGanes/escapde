@@ -274,6 +274,70 @@ export interface ApiActivityLog {
   isRealDbRecord: boolean
 }
 
+export type EnquiryStatus =
+  | 'NEW'
+  | 'ASSIGNED'
+  | 'CONTACTED'
+  | 'QUALIFIED'
+  | 'QUOTATION_SENT'
+  | 'FOLLOW_UP'
+  | 'CONVERTED'
+  | 'LOST'
+
+export type EnquiryType = 'general' | 'package' | 'custom-trip' | 'partnership'
+
+export interface ApiEnquiry {
+  id: string
+  type: EnquiryType
+  name: string
+  email: string
+  phone: string
+  whatsapp: string | null
+  subject: string | null
+  message: string | null
+  packageName: string | null
+  packageIdentifier: string | null
+  destination: string | null
+  preferredDate: string | null
+  adults: number | null
+  children: number | null
+  companyName: string | null
+  businessType: string | null
+  collaborationInterest: string | null
+  tripDetails: Record<string, unknown> | null
+  status: EnquiryStatus
+  assignedTo: string
+  assignedToId: string | null
+  customerId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ApiCustomer {
+  id: string
+  name: string
+  email: string
+  phone: string
+  whatsapp: string | null
+  city: string
+  country: string
+  preferences: string[]
+  internalNotes: string
+  totalEnquiries: number
+  totalQuotations: number
+  createdAt: string
+  updatedAt: string
+  recentEnquiries?: Array<{
+    id: string
+    type: string
+    packageName: string | null
+    destination: string | null
+    preferredDate: string | null
+    status: EnquiryStatus
+    createdAt: string
+  }>
+}
+
 export class ApiError extends Error {
   status: number
   details?: Record<string, unknown>
@@ -488,6 +552,60 @@ export const mediaApi = {
         dataBase64,
       }),
     })
+  },
+}
+
+export const enquiriesApi = {
+  list(params?: { search?: string; status?: string; type?: string; page?: number; limit?: number }) {
+    const query = new URLSearchParams()
+    if (params?.search) query.set('search', params.search)
+    if (params?.status && params.status !== 'all' && params.status !== 'ALL') {
+      query.set('status', params.status)
+    }
+    if (params?.type && params.type !== 'all') query.set('type', params.type)
+    if (params?.page) query.set('page', String(params.page))
+    if (params?.limit) query.set('limit', String(params.limit))
+    const qs = query.toString()
+    return apiFetch<{
+      enquiries: ApiEnquiry[]
+      total: number
+      page: number
+      limit: number
+      totalPages: number
+      stats: {
+        total: number
+        byStatus: Record<EnquiryStatus, number>
+      }
+    }>(`/api/enquiries${qs ? `?${qs}` : ''}`)
+  },
+  get(id: string) {
+    return apiFetch<{ enquiry: ApiEnquiry }>(`/api/enquiries/${id}`)
+  },
+  updateStatus(id: string, status: EnquiryStatus) {
+    return apiFetch<{ enquiry: ApiEnquiry }>(`/api/enquiries/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    })
+  },
+}
+
+export const customersApi = {
+  list(params?: { search?: string; page?: number; limit?: number }) {
+    const query = new URLSearchParams()
+    if (params?.search) query.set('search', params.search)
+    if (params?.page) query.set('page', String(params.page))
+    if (params?.limit) query.set('limit', String(params.limit))
+    const qs = query.toString()
+    return apiFetch<{
+      customers: ApiCustomer[]
+      total: number
+      page: number
+      limit: number
+      totalPages: number
+    }>(`/api/customers${qs ? `?${qs}` : ''}`)
+  },
+  get(id: string) {
+    return apiFetch<{ customer: ApiCustomer }>(`/api/customers/${id}`)
   },
 }
 

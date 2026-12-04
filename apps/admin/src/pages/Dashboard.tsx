@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   MapPin,
@@ -21,24 +21,38 @@ import {
 import { StatCard } from '../components/ui/StatCard';
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { enquiriesApi, type ApiEnquiry } from '../lib/api';
 import {
   INITIAL_DESTINATIONS,
   INITIAL_PACKAGES,
-  INITIAL_ENQUIRIES,
   INITIAL_QUOTATIONS,
   INITIAL_FOLLOW_UPS,
   INITIAL_ACTIVITY_LOGS,
-  EnquiryItem,
 } from '../data/travel-data';
 
 export const Dashboard: React.FC = () => {
-  const [selectedEnquiry, setSelectedEnquiry] = useState<EnquiryItem | null>(null);
+  const [recentEnquiries, setRecentEnquiries] = useState<ApiEnquiry[]>([]);
+  const [newEnquiriesCount, setNewEnquiriesCount] = useState(0);
+  const [selectedEnquiry, setSelectedEnquiry] = useState<ApiEnquiry | null>(null);
+
+  useEffect(() => {
+    enquiriesApi
+      .list({ limit: 5 })
+      .then((res) => {
+        setRecentEnquiries(res.enquiries);
+        setNewEnquiriesCount(
+          (res.stats.byStatus.NEW ?? 0) + (res.stats.byStatus.QUALIFIED ?? 0),
+        );
+      })
+      .catch(() => {
+        // Keep empty state gracefully if unauthenticated or unavailable
+      });
+  }, []);
 
   // Real Database Counts vs Sample Operational Counts
   const totalDestinations = INITIAL_DESTINATIONS.length; // 12 (real)
   const totalPackages = INITIAL_PACKAGES.length; // 6 (real)
   const totalMedia = 8; // 8 (real)
-  const newEnquiriesCount = INITIAL_ENQUIRIES.filter(e => e.status === 'NEW' || e.status === 'QUALIFIED').length;
   const pendingQuotationsCount = INITIAL_QUOTATIONS.filter(q => q.status === 'SENT' || q.status === 'DRAFT').length;
   const upcomingFollowUpsCount = INITIAL_FOLLOW_UPS.filter(f => f.status === 'PENDING').length;
 
@@ -122,8 +136,8 @@ export const Dashboard: React.FC = () => {
           subtitle="Active Pipeline"
           icon={MessageSquare}
           accentColor="amber"
-          isSample={true}
-          trend={{ value: '3 Unread', isPositive: true, label: 'Sample leads' }}
+          isSample={false}
+          trend={{ value: `${newEnquiriesCount} Open`, isPositive: true, label: 'PostgreSQL DB' }}
         />
         <StatCard
           title="Pending Quotes"
@@ -155,8 +169,8 @@ export const Dashboard: React.FC = () => {
                 <h3 className="text-base font-bold text-[#29271F] font-display">
                   Recent Enquiries
                 </h3>
-                <span className="rounded bg-[#F2EEE7] px-2 py-0.5 text-[10px] font-semibold text-[#746B60] border border-[#DDD6CB]">
-                  Sample Operations Data
+                <span className="rounded bg-[#EAF0D8] px-2 py-0.5 text-[10px] font-semibold text-[#3C451F] border border-[#D4DFB1]">
+                  PostgreSQL Live
                 </span>
               </div>
               <p className="text-xs text-[#746B60]">
@@ -184,32 +198,44 @@ export const Dashboard: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E8E2D8]">
-                {INITIAL_ENQUIRIES.slice(0, 5).map((enq) => (
-                  <tr key={enq.id} className="hover:bg-[#FAF8F4] transition-colors">
-                    <td className="py-3 px-3">
-                      <p className="font-semibold text-[#29271F]">{enq.name}</p>
-                      <p className="text-[11px] text-[#746B60]">{enq.phone}</p>
-                    </td>
-                    <td className="py-3 px-3">
-                      <p className="text-[#29271F]">{enq.packageName || enq.destination}</p>
-                      <span className="text-[10px] text-[#746B60] uppercase font-medium">{enq.type}</span>
-                    </td>
-                    <td className="py-3 px-3 text-[#514A41]">
-                      {enq.preferredDate || 'Flexible'}
-                    </td>
-                    <td className="py-3 px-3">
-                      <StatusBadge status={enq.status} />
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <button
-                        onClick={() => setSelectedEnquiry(enq)}
-                        className="rounded-lg border border-[#8E8476] bg-[#FFFDFC] px-2.5 py-1 text-[11px] font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors"
-                      >
-                        Inspect
-                      </button>
+                {recentEnquiries.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-6 text-center text-[#746B60]">
+                      No enquiries submitted yet.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  recentEnquiries.map((enq) => (
+                    <tr key={enq.id} className="hover:bg-[#FAF8F4] transition-colors">
+                      <td className="py-3 px-3">
+                        <p className="font-semibold text-[#29271F]">{enq.name}</p>
+                        <p className="text-[11px] text-[#746B60]">{enq.phone}</p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="text-[#29271F]">
+                          {enq.packageName || enq.destination || enq.subject || 'General Enquiry'}
+                        </p>
+                        <span className="text-[10px] text-[#746B60] uppercase font-medium">
+                          {enq.type}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-[#514A41]">
+                        {enq.preferredDate || 'Flexible'}
+                      </td>
+                      <td className="py-3 px-3">
+                        <StatusBadge status={enq.status} />
+                      </td>
+                      <td className="py-3 px-3 text-right">
+                        <button
+                          onClick={() => setSelectedEnquiry(enq)}
+                          className="rounded-lg border border-[#8E8476] bg-[#FFFDFC] px-2.5 py-1 text-[11px] font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors"
+                        >
+                          Inspect
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -430,7 +456,7 @@ export const Dashboard: React.FC = () => {
             <div className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-4">
               <span className="text-[#746B60] text-[11px] font-semibold uppercase">Client Message & Requirements</span>
               <p className="text-[#29271F] mt-1 leading-relaxed text-sm">
-                "{selectedEnquiry.message}"
+                &ldquo;{selectedEnquiry.message || 'Custom trip planner enquiry — open Enquiries page to view full itinerary preferences.'}&rdquo;
               </p>
             </div>
 

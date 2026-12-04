@@ -6,6 +6,15 @@ import { Router, type IRouter, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
+import {
+  appendImageKitTransformParams,
+  deleteMediaFromImageKit,
+  findImageKitAssetByFilename,
+  IMAGEKIT_MEDIA_FOLDER,
+  isImageKitAssetUrl,
+  isImageKitConfigured,
+  uploadMediaToImageKit,
+} from '../lib/imagekit.js'
 import { requireSuperAdmin } from '../middleware/auth.js'
 
 const __filename = fileURLToPath(import.meta.url)
@@ -37,6 +46,62 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/gif',
 ])
 
+const EXT_BY_MIME: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+}
+
+const ALLOWED_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif'])
+
+function hasValidImageMagicBytes(buffer: Buffer, mimeType: string): boolean {
+  if (buffer.length < 12) {
+    // Allow minimal valid 1x1 GIF/PNG buffers (>= 8 bytes for PNG/GIF signature)
+    if (mimeType === 'image/png' && buffer.length >= 8) {
+      return (
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47
+      )
+    }
+    if (mimeType === 'image/gif' && buffer.length >= 6) {
+      const header = buffer.subarray(0, 6).toString('ascii')
+      return header === 'GIF87a' || header === 'GIF89a'
+    }
+    return false
+  }
+
+  if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
+    return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+  }
+  if (mimeType === 'image/png') {
+    return (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    )
+  }
+  if (mimeType === 'image/gif') {
+    const header = buffer.subarray(0, 6).toString('ascii')
+    return header === 'GIF87a' || header === 'GIF89a'
+  }
+  if (mimeType === 'image/webp') {
+    return (
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    )
+  }
+  return false
+}
+
 const uploadSchema = z.object({
   filename: z.string().trim().min(1, 'Filename is required.'),
   mimeType: z.string().trim().min(1, 'MIME type is required.'),
@@ -46,13 +111,24 @@ const uploadSchema = z.object({
   height: z.number().int().positive().optional(),
 })
 
-export function serveMediaFileHandler(req: Request, res: Response): void {
+export async function serveMediaFileHandler(req: Request, res: Response): Promise<void> {
   const rawName = req.params.filename || ''
   const safeName = path.basename(rawName)
-  if (!safeName || safeName !== rawName) {
+  if (
+    !safeName ||
+    safeName !== rawName ||
+    safeName === '.' ||
+    safeName === '..' ||
+    rawName.includes('..') ||
+    rawName.includes('/') ||
+    rawName.includes('\\')
+  ) {
     res.status(400).json({ error: 'Invalid media filename.' })
     return
   }
+
+  const ext = path.extname(safeName).toLowerCase()
+  const fallbackContentType = MIME_BY_EXT[ext] || 'application/octet-stream'
 
   const candidates = [
     path.join(API_UPLOADS_DIR, safeName),
@@ -60,16 +136,39 @@ export function serveMediaFileHandler(req: Request, res: Response): void {
   ]
 
   const filePath = candidates.find((candidate) => fs.existsSync(candidate))
-  if (!filePath) {
-    res.status(404).json({ error: 'Media asset not found.' })
+  if (filePath) {
+    res.setHeader('Content-Type', fallbackContentType)
+    res.setHeader('Cache-Control', 'public, max-age=86400')
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+    res.sendFile(filePath)
     return
   }
 
-  const ext = path.extname(safeName).toLowerCase()
-  res.setHeader('Content-Type', MIME_BY_EXT[ext] || 'application/octet-stream')
-  res.setHeader('Cache-Control', 'public, max-age=86400')
-  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-  res.sendFile(filePath)
+  if (isImageKitConfigured()) {
+    try {
+      const dbRecord = await prisma.media.findUnique({
+        where: { filename: safeName },
+        select: { url: true },
+      })
+
+      if (dbRecord?.url && isImageKitAssetUrl(dbRecord.url)) {
+        res.redirect(302, appendImageKitTransformParams(dbRecord.url, req.query.w, req.query.q))
+        return
+      }
+
+      const imageKitUrl = await findImageKitAssetByFilename(safeName)
+      if (imageKitUrl) {
+        res.redirect(302, appendImageKitTransformParams(imageKitUrl, req.query.w, req.query.q))
+        return
+      }
+    } catch (err) {
+      console.error(`[Media] Failed to retrieve "${safeName}" from ImageKit:`, err)
+      res.status(502).json({ error: 'Unable to retrieve media asset from ImageKit.' })
+      return
+    }
+  }
+
+  res.status(404).json({ error: 'Media asset not found.' })
 }
 
 router.get('/file/:filename', serveMediaFileHandler)
@@ -107,41 +206,91 @@ router.post('/upload', requireSuperAdmin, async (req, res) => {
       res.status(400).json({ error: 'Image size must be between 1 byte and 10 MB.' })
       return
     }
+    if (!hasValidImageMagicBytes(buffer, normalizedMime)) {
+      res.status(400).json({ error: 'Uploaded file bytes do not match a valid image format.' })
+      return
+    }
 
     const parsedPath = path.parse(path.basename(filename))
-    const sanitizedBase = parsedPath.name
-      .toLowerCase()
-      .replace(/[^a-z0-9-_]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'image'
-    const ext = parsedPath.ext.toLowerCase() || (normalizedMime === 'image/png' ? '.png' : '.jpg')
+    const sanitizedBase =
+      (
+        parsedPath.name
+          .toLowerCase()
+          .replace(/[^a-z0-9-_]+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'image'
+      ).slice(0, 64)
+    const rawExt = parsedPath.ext.toLowerCase()
+    const ext = ALLOWED_IMAGE_EXTS.has(rawExt) ? rawExt : EXT_BY_MIME[normalizedMime] || '.jpg'
     const suffix = crypto.randomBytes(4).toString('hex')
     const storedFilename = `${sanitizedBase}-${suffix}${ext}`
-    const targetPath = path.join(API_UPLOADS_DIR, storedFilename)
-
-    fs.writeFileSync(targetPath, buffer)
 
     const apiPublicOrigin = (
       process.env.API_PUBLIC_URL || `http://localhost:${process.env.PORT || 5000}`
     ).replace(/\/$/, '')
 
-    const media = await prisma.media.create({
-      data: {
-        id: crypto.randomUUID(),
-        filename: storedFilename,
+    let finalFilename = storedFilename
+    let finalUrl = `${apiPublicOrigin}/uploads/${storedFilename}`
+    let finalFilesize = buffer.length
+    let finalWidth = width ?? null
+    let finalHeight = height ?? null
+    let storageProvider: 'imagekit' | 'local' = 'local'
+    let uploadedImageKitFileId = ''
+    let localTargetPath: string | null = null
+
+    if (isImageKitConfigured()) {
+      const ikResult = await uploadMediaToImageKit({
+        fileName: storedFilename,
+        buffer,
         mimeType: normalizedMime,
-        filesize: buffer.length,
-        width: width ?? null,
-        height: height ?? null,
-        url: `${apiPublicOrigin}/uploads/${storedFilename}`,
-        alt: alt?.trim() || parsedPath.name.replace(/[-_]+/g, ' '),
-      },
-    })
+        folder: IMAGEKIT_MEDIA_FOLDER,
+        useUniqueFileName: false,
+        overwriteFile: false,
+      })
+      uploadedImageKitFileId = ikResult.fileId
+      finalFilename = ikResult.name
+      finalUrl = ikResult.url
+      finalFilesize = ikResult.size
+      finalWidth = finalWidth ?? ikResult.width
+      finalHeight = finalHeight ?? ikResult.height
+      storageProvider = 'imagekit'
+    } else {
+      localTargetPath = path.join(API_UPLOADS_DIR, storedFilename)
+      fs.writeFileSync(localTargetPath, buffer)
+    }
+
+    let media
+    try {
+      media = await prisma.media.create({
+        data: {
+          id: crypto.randomUUID(),
+          filename: finalFilename,
+          mimeType: normalizedMime,
+          filesize: finalFilesize,
+          width: finalWidth,
+          height: finalHeight,
+          url: finalUrl,
+          alt: alt?.trim() || parsedPath.name.replace(/[-_]+/g, ' '),
+        },
+      })
+    } catch (dbErr) {
+      if (uploadedImageKitFileId) {
+        await deleteMediaFromImageKit(uploadedImageKitFileId)
+      }
+      if (localTargetPath && fs.existsSync(localTargetPath)) {
+        fs.unlinkSync(localTargetPath)
+      }
+      throw dbErr
+    }
 
     await recordActivityLog({
       action: 'MEDIA_UPLOADED',
       entityType: 'Media',
       entityId: media.id,
-      description: `Uploaded new media asset "${media.filename}" (${Math.round(media.filesize / 1024)} KB).`,
+      description: `Uploaded new media asset "${media.filename}" (${Math.round(media.filesize / 1024)} KB) to ${storageProvider === 'imagekit' ? 'ImageKit' : 'local storage'}.`,
+      metadata: {
+        storage: storageProvider,
+        folder: storageProvider === 'imagekit' ? IMAGEKIT_MEDIA_FOLDER : null,
+      },
       ipAddress: req.ip ?? null,
       performedById: req.adminUser?.id ?? null,
     })

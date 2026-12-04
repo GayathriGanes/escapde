@@ -1,7 +1,8 @@
 'use client'
 
-const LIVE_MEDIA_BASE = 'https://fit-grace-95694995.figma.site'
+const API_MEDIA_BASE = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '')
 const PAYLOAD_FILE_PATH_PATTERN = /^\/(?!\/)(?:.+\/)?api\/[^/]+\/file\/.+$/
+const UPLOADS_PATH_PATTERN = /^\/uploads\/.+$/
 
 export default function figmaNextImageLoader({
   src,
@@ -12,7 +13,7 @@ export default function figmaNextImageLoader({
   width: number
   quality?: number
 }): string {
-  const [pathname, search = ''] = src.split('?')
+  const [baseUrlOrPath, search = ''] = src.split('?')
   const searchParams = new URLSearchParams(search)
 
   if (width) {
@@ -25,9 +26,31 @@ export default function figmaNextImageLoader({
   const queryString = searchParams.toString()
   const querySuffix = queryString ? `?${queryString}` : ''
 
-  if (PAYLOAD_FILE_PATH_PATTERN.test(pathname) || pathname.startsWith('/api/media/file/')) {
-    return `${LIVE_MEDIA_BASE}${pathname}${querySuffix}`
+  if (baseUrlOrPath.includes('ik.imagekit.io')) {
+    const ikParams = new URLSearchParams(search)
+    ikParams.delete('w')
+    ikParams.delete('q')
+    const trParts: string[] = []
+    if (width) trParts.push(`w-${width}`)
+    if (quality !== undefined) trParts.push(`q-${quality}`)
+
+    const existingQuery = ikParams.toString()
+    const hasTr = ikParams.has('tr')
+    if (trParts.length > 0 && !hasTr) {
+      const sep = existingQuery ? '&' : '?'
+      return `${baseUrlOrPath}${existingQuery ? `?${existingQuery}` : ''}${sep}tr=${trParts.join(',')}`
+    }
+    return existingQuery ? `${baseUrlOrPath}?${existingQuery}` : baseUrlOrPath
   }
 
-  return `${pathname}${querySuffix}`
+  if (
+    API_MEDIA_BASE &&
+    (PAYLOAD_FILE_PATH_PATTERN.test(baseUrlOrPath) ||
+      baseUrlOrPath.startsWith('/api/media/file/') ||
+      UPLOADS_PATH_PATTERN.test(baseUrlOrPath))
+  ) {
+    return `${API_MEDIA_BASE}${baseUrlOrPath}${querySuffix}`
+  }
+
+  return `${baseUrlOrPath}${querySuffix}`
 }

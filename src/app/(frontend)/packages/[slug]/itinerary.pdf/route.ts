@@ -1,8 +1,6 @@
-import { getPackage, getPackages, getSiteSettings } from '@/lib/travel-data'
+import { getPackage, getSiteSettings } from '@/lib/travel-data'
 
-export async function generateStaticParams() {
-  return (await getPackages()).map((item) => ({ slug: item.slug }))
-}
+export const dynamic = 'force-dynamic'
 
 const escapePDF = (text: string) =>
   text.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)')
