@@ -18,6 +18,7 @@ import {
 } from '../lib/api'
 import { StatusBadge } from '../components/ui/Badge'
 import { Modal } from '../components/ui/Modal'
+import { ENABLE_QUOTATIONS } from '../config/features'
 
 const STATUS_TABS: Array<{ key: string; label: string }> = [
   { key: 'all', label: 'All' },
@@ -262,13 +263,15 @@ export const Enquiries: React.FC = () => {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
-          <NavLink
-            to="/quotations"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
-          >
-            <FileText className="h-4 w-4 stroke-[2.2]" />
-            <span>Go to Quotations</span>
-          </NavLink>
+          {ENABLE_QUOTATIONS && (
+            <NavLink
+              to="/quotations"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
+            >
+              <FileText className="h-4 w-4 stroke-[2.2]" />
+              <span>Go to Quotations</span>
+            </NavLink>
+          )}
         </div>
       </div>
 
@@ -853,12 +856,14 @@ export const Enquiries: React.FC = () => {
                 Current Status: <StatusBadge status={selectedEnquiry.status} />
               </span>
               <div className="flex items-center gap-2">
-                <NavLink
-                  to="/quotations"
-                  className="rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
-                >
-                  Create Quotation from Enquiry
-                </NavLink>
+                {ENABLE_QUOTATIONS && (
+                  <NavLink
+                    to="/quotations"
+                    className="rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
+                  >
+                    Create Quotation from Enquiry
+                  </NavLink>
+                )}
                 <button
                   type="button"
                   onClick={() => setSelectedEnquiry(null)}

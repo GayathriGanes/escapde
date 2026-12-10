@@ -16,6 +16,7 @@ import { Analytics } from './pages/Analytics';
 import { WebsiteSettings } from './pages/WebsiteSettings';
 import { ActivityLogs } from './pages/ActivityLogs';
 import { AdminProfile } from './pages/AdminProfile';
+import { ENABLE_QUOTATIONS } from './config/features';
 
 export function App() {
   return (
@@ -34,7 +35,10 @@ export function App() {
           <Route path="/media" element={<MediaLibrary />} />
           <Route path="/enquiries" element={<Enquiries />} />
           <Route path="/customers" element={<Customers />} />
-          <Route path="/quotations" element={<Quotations />} />
+          <Route
+            path="/quotations"
+            element={ENABLE_QUOTATIONS ? <Quotations /> : <Navigate to="/" replace />}
+          />
           <Route path="/follow-ups" element={<FollowUps />} />
           <Route path="/content" element={<WebsiteContent />} />
           <Route path="/analytics" element={<Analytics />} />

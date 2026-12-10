@@ -19,6 +19,7 @@ import {
   LogOut,
   ExternalLink,
 } from 'lucide-react';
+import { ENABLE_QUOTATIONS } from '../../config/features';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -61,7 +62,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       group: 'ENQUIRIES & CLIENTS',
       items: [
         { name: 'Enquiries', path: '/enquiries', icon: MessageSquare, badge: '5' },
-        { name: 'Quotations', path: '/quotations', icon: FileText, badge: '2' },
+        ...(ENABLE_QUOTATIONS
+          ? [{ name: 'Quotations', path: '/quotations', icon: FileText, badge: '2' }]
+          : []),
         { name: 'Customers', path: '/customers', icon: Users },
         { name: 'Follow-ups', path: '/follow-ups', icon: Clock, badge: '4' },
       ],

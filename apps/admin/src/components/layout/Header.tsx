@@ -12,6 +12,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { authApi } from '../../lib/api';
+import { ENABLE_QUOTATIONS } from '../../config/features';
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -101,13 +102,15 @@ export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
         </button>
 
         {/* Quick Action Button - Journey Bronze */}
-        <NavLink
-          to="/quotations"
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] hover:bg-[#74481E] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] transition-colors shadow-xs"
-        >
-          <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-          <span>New Quote</span>
-        </NavLink>
+        {ENABLE_QUOTATIONS && (
+          <NavLink
+            to="/quotations"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] hover:bg-[#74481E] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] transition-colors shadow-xs"
+          >
+            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+            <span>New Quote</span>
+          </NavLink>
+        )}
 
         {/* Notification Bell */}
         <div className="relative">

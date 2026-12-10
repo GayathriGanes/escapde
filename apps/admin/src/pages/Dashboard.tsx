@@ -23,6 +23,7 @@ import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { enquiriesApi, type ApiEnquiry } from '../lib/api';
 import { stripHtmlToPlainText } from '../lib/richText';
+import { ENABLE_QUOTATIONS } from '../config/features';
 import {
   INITIAL_DESTINATIONS,
   INITIAL_PACKAGES,
@@ -88,13 +89,15 @@ export const Dashboard: React.FC = () => {
               <Plus className="h-4 w-4 stroke-[2.5]" />
               <span>Review Enquiries</span>
             </NavLink>
-            <NavLink
-              to="/quotations"
-              className="inline-flex items-center gap-2 rounded-xl border border-[#7C8E40] bg-[#3C451F] px-4 py-2.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#505C28] transition-colors"
-            >
-              <FileText className="h-4 w-4" />
-              <span>Create Quotation</span>
-            </NavLink>
+            {ENABLE_QUOTATIONS && (
+              <NavLink
+                to="/quotations"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#7C8E40] bg-[#3C451F] px-4 py-2.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#505C28] transition-colors"
+              >
+                <FileText className="h-4 w-4" />
+                <span>Create Quotation</span>
+              </NavLink>
+            )}
           </div>
         </div>
 
@@ -464,12 +467,14 @@ export const Dashboard: React.FC = () => {
             <div className="flex items-center justify-between border-t border-[#E8E2D8] pt-4">
               <span className="text-[#746B60]">Current Status: <StatusBadge status={selectedEnquiry.status} /></span>
               <div className="flex items-center gap-2">
-                <NavLink
-                  to="/quotations"
-                  className="rounded-xl bg-[#915C27] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors"
-                >
-                  Create Quotation for Client
-                </NavLink>
+                {ENABLE_QUOTATIONS && (
+                  <NavLink
+                    to="/quotations"
+                    className="rounded-xl bg-[#915C27] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors"
+                  >
+                    Create Quotation for Client
+                  </NavLink>
+                )}
                 <button
                   onClick={() => setSelectedEnquiry(null)}
                   className="rounded-xl border border-[#8E8476] bg-[#FFFDFC] px-3 py-1.5 text-xs font-medium text-[#29271F] hover:bg-[#F2EEE7] transition-colors"
