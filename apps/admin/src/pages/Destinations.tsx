@@ -27,6 +27,7 @@ import {
   type DestinationFormPayload,
 } from '../lib/api'
 import { Badge, StatusBadge } from '../components/ui/Badge'
+import { stripHtmlToPlainText } from '../lib/richText'
 import { ConfirmationDialog } from '../components/destinations/ConfirmationDialog'
 import { DestinationFormModal } from '../components/destinations/DestinationFormModal'
 import { DestinationPreviewModal } from '../components/destinations/DestinationPreviewModal'
@@ -742,7 +743,8 @@ export const Destinations: React.FC = () => {
                         {dest.name}
                       </h3>
                       <p className="text-xs text-[#746B60] line-clamp-2 leading-relaxed">
-                        {dest.shortDescription || dest.introduction || 'No description added yet.'}
+                        {stripHtmlToPlainText(dest.shortDescription || dest.introduction) ||
+                          'No description added yet.'}
                       </p>
                     </div>
                   </div>

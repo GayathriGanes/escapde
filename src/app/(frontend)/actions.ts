@@ -83,6 +83,7 @@ export async function submitEnquiry(
         companyName: clean(formData.get('companyName'), 180) || undefined,
         businessType: clean(formData.get('businessType'), 120) || undefined,
         collaborationInterest: clean(formData.get('collaborationInterest'), 300) || undefined,
+        submissionToken: clean(formData.get('submissionToken'), 80) || undefined,
         tripDetails,
       }),
     })

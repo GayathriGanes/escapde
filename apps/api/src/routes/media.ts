@@ -10,6 +10,7 @@ import {
   appendImageKitTransformParams,
   deleteMediaFromImageKit,
   findImageKitAssetByFilename,
+  IMAGEKIT_BRANDING_FOLDER,
   IMAGEKIT_MEDIA_FOLDER,
   isImageKitAssetUrl,
   isImageKitConfigured,
@@ -46,15 +47,53 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/gif',
 ])
 
+const BRANDING_ALLOWED_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/svg+xml',
+])
+
 const EXT_BY_MIME: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
   'image/png': '.png',
   'image/webp': '.webp',
   'image/gif': '.gif',
+  'image/svg+xml': '.svg',
 }
 
 const ALLOWED_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif'])
+const BRANDING_ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.svg'])
+const BRANDING_MAX_BYTES = 5 * 1024 * 1024
+const GENERAL_MAX_BYTES = 10 * 1024 * 1024
+
+function validateSafeSvgBuffer(buffer: Buffer): { valid: boolean; error?: string } {
+  const raw = buffer.toString('utf8').replace(/^\uFEFF/, '').trim()
+  if (!raw || !/<svg[\s>]/i.test(raw) || !/<\/svg>\s*$/i.test(raw)) {
+    return { valid: false, error: 'Uploaded SVG file does not contain valid SVG markup.' }
+  }
+
+  const forbiddenPatterns: Array<[RegExp, string]> = [
+    [/<!(doctype|entity)\b/i, 'SVG DOCTYPE and ENTITY declarations are not allowed.'],
+    [/<\s*script\b/i, 'SVG script elements are not allowed.'],
+    [/<\s*foreignobject\b/i, 'SVG foreignObject elements are not allowed.'],
+    [/<\s*(iframe|object|embed|applet)\b/i, 'Embedded active content is not allowed inside SVG files.'],
+    [/\bon[a-z0-9_-]+\s*=/i, 'Inline event handlers are not allowed inside SVG files.'],
+    [/(?:javascript|vbscript)\s*:/i, 'Executable script URIs are not allowed inside SVG files.'],
+    [/data\s*:\s*(?:text\/html|image\/svg\+xml|application\/)/i, 'Active data URIs are not allowed inside SVG files.'],
+    [/expression\s*\(/i, 'CSS expressions are not allowed inside SVG files.'],
+  ]
+
+  for (const [pattern, message] of forbiddenPatterns) {
+    if (pattern.test(raw)) {
+      return { valid: false, error: message }
+    }
+  }
+
+  return { valid: true }
+}
 
 function hasValidImageMagicBytes(buffer: Buffer, mimeType: string): boolean {
   if (buffer.length < 12) {
@@ -109,6 +148,7 @@ const uploadSchema = z.object({
   dataBase64: z.string().min(10, 'Image payload is required.'),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
+  purpose: z.enum(['general', 'branding']).optional().default('general'),
 })
 
 export async function serveMediaFileHandler(req: Request, res: Response): Promise<void> {
@@ -193,20 +233,38 @@ router.post('/upload', requireSuperAdmin, async (req, res) => {
       return
     }
 
-    const { filename, mimeType, alt, dataBase64, width, height } = parsed.data
+    const { filename, mimeType, alt, dataBase64, width, height, purpose } = parsed.data
+    const isBranding = purpose === 'branding'
     const normalizedMime = mimeType.toLowerCase()
-    if (!ALLOWED_MIME_TYPES.has(normalizedMime)) {
-      res.status(400).json({ error: 'Only JPEG, PNG, WebP, and GIF images are supported.' })
+    const allowedMimes = isBranding ? BRANDING_ALLOWED_MIME_TYPES : ALLOWED_MIME_TYPES
+    if (!allowedMimes.has(normalizedMime)) {
+      res.status(400).json({
+        error: isBranding
+          ? 'Logos must be PNG, JPG/JPEG, WebP, or SVG.'
+          : 'Only JPEG, PNG, WebP, and GIF images are supported.',
+      })
       return
     }
 
     const cleanBase64 = dataBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
     const buffer = Buffer.from(cleanBase64, 'base64')
-    if (buffer.length === 0 || buffer.length > 10 * 1024 * 1024) {
-      res.status(400).json({ error: 'Image size must be between 1 byte and 10 MB.' })
+    const maxBytes = isBranding ? BRANDING_MAX_BYTES : GENERAL_MAX_BYTES
+    if (buffer.length === 0 || buffer.length > maxBytes) {
+      res.status(400).json({
+        error: isBranding
+          ? 'Logo size must be between 1 byte and 5 MB.'
+          : 'Image size must be between 1 byte and 10 MB.',
+      })
       return
     }
-    if (!hasValidImageMagicBytes(buffer, normalizedMime)) {
+
+    if (normalizedMime === 'image/svg+xml') {
+      const svgCheck = validateSafeSvgBuffer(buffer)
+      if (!svgCheck.valid) {
+        res.status(400).json({ error: svgCheck.error || 'Unsafe or invalid SVG file.' })
+        return
+      }
+    } else if (!hasValidImageMagicBytes(buffer, normalizedMime)) {
       res.status(400).json({ error: 'Uploaded file bytes do not match a valid image format.' })
       return
     }
@@ -217,12 +275,15 @@ router.post('/upload', requireSuperAdmin, async (req, res) => {
         parsedPath.name
           .toLowerCase()
           .replace(/[^a-z0-9-_]+/g, '-')
-          .replace(/^-+|-+$/g, '') || 'image'
+          .replace(/^-+|-+$/g, '') || (isBranding ? 'logo' : 'image')
       ).slice(0, 64)
     const rawExt = parsedPath.ext.toLowerCase()
-    const ext = ALLOWED_IMAGE_EXTS.has(rawExt) ? rawExt : EXT_BY_MIME[normalizedMime] || '.jpg'
+    const allowedExts = isBranding ? BRANDING_ALLOWED_EXTS : ALLOWED_IMAGE_EXTS
+    const ext = allowedExts.has(rawExt) ? rawExt : EXT_BY_MIME[normalizedMime] || '.jpg'
     const suffix = crypto.randomBytes(4).toString('hex')
-    const storedFilename = `${sanitizedBase}-${suffix}${ext}`
+    const storedFilename = isBranding
+      ? `logo-${sanitizedBase}-${suffix}${ext}`
+      : `${sanitizedBase}-${suffix}${ext}`
 
     const apiPublicOrigin = (
       process.env.API_PUBLIC_URL || `http://localhost:${process.env.PORT || 5000}`
@@ -236,13 +297,14 @@ router.post('/upload', requireSuperAdmin, async (req, res) => {
     let storageProvider: 'imagekit' | 'local' = 'local'
     let uploadedImageKitFileId = ''
     let localTargetPath: string | null = null
+    const targetFolder = isBranding ? IMAGEKIT_BRANDING_FOLDER : IMAGEKIT_MEDIA_FOLDER
 
     if (isImageKitConfigured()) {
       const ikResult = await uploadMediaToImageKit({
         fileName: storedFilename,
         buffer,
         mimeType: normalizedMime,
-        folder: IMAGEKIT_MEDIA_FOLDER,
+        folder: targetFolder,
         useUniqueFileName: false,
         overwriteFile: false,
       })
@@ -283,13 +345,14 @@ router.post('/upload', requireSuperAdmin, async (req, res) => {
     }
 
     await recordActivityLog({
-      action: 'MEDIA_UPLOADED',
+      action: isBranding ? 'BRANDING_LOGO_UPLOADED' : 'MEDIA_UPLOADED',
       entityType: 'Media',
       entityId: media.id,
-      description: `Uploaded new media asset "${media.filename}" (${Math.round(media.filesize / 1024)} KB) to ${storageProvider === 'imagekit' ? 'ImageKit' : 'local storage'}.`,
+      description: `Uploaded ${isBranding ? 'brand logo' : 'media asset'} "${media.filename}" (${Math.round(media.filesize / 1024)} KB) to ${storageProvider === 'imagekit' ? `ImageKit (${targetFolder})` : 'local storage'}.`,
       metadata: {
+        purpose,
         storage: storageProvider,
-        folder: storageProvider === 'imagekit' ? IMAGEKIT_MEDIA_FOLDER : null,
+        folder: storageProvider === 'imagekit' ? targetFolder : null,
       },
       ipAddress: req.ip ?? null,
       performedById: req.adminUser?.id ?? null,

@@ -64,8 +64,152 @@ const publicEnquirySchema = z.object({
   companyName: optionalTrimmedString(180),
   businessType: optionalTrimmedString(120),
   collaborationInterest: optionalTrimmedString(300),
+  submissionToken: optionalTrimmedString(80),
   tripDetails: z.record(z.string().max(80), z.unknown()).optional(),
 })
+
+const DATE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/
+
+function sanitizePlainTextValue(value: unknown, maxLen = 2000): string {
+  if (typeof value !== 'string') return ''
+  return value
+    .replace(/<[^>]*>/g, '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLen)
+}
+
+function parseOptionalBoundedInt(
+  raw: unknown,
+  min: number,
+  max: number,
+  fieldLabel: string,
+): { value?: number; error?: string } {
+  if (raw === undefined || raw === null || raw === '') return {}
+  const num = typeof raw === 'number' ? raw : Number(String(raw).trim())
+  if (!Number.isFinite(num) || !Number.isInteger(num) || num < min || num > max) {
+    return { error: `${fieldLabel} must be a whole number between ${min} and ${max}.` }
+  }
+  return { value: num }
+}
+
+function normalizeAndValidateTripDetails(
+  rawDetails: Record<string, unknown> | undefined,
+  submissionToken?: string,
+): {
+  sanitized?: Record<string, unknown>
+  errors: Record<string, string>
+  derivedDestination?: string
+  derivedPreferredDate?: string
+  derivedAdults?: number
+  derivedChildren?: number
+  derivedMessage?: string
+  hasDestinationOrFlexible: boolean
+} {
+  const errors: Record<string, string> = {}
+  if (!rawDetails) {
+    return {
+      errors,
+      hasDestinationOrFlexible: false,
+    }
+  }
+
+  const sanitized: Record<string, unknown> = {}
+  const selectedExperiences: string[] = []
+
+  for (const [rawKey, rawVal] of Object.entries(rawDetails)) {
+    const key = sanitizePlainTextValue(rawKey, 80)
+    if (!key) continue
+
+    if (key.startsWith('experience_')) {
+      const active = rawVal === true || rawVal === 'true'
+      if (active) {
+        const expName = sanitizePlainTextValue(key.slice('experience_'.length), 80)
+        if (expName) selectedExperiences.push(expName)
+        sanitized[key] = 'true'
+      }
+      continue
+    }
+
+    if (typeof rawVal === 'boolean') {
+      if (rawVal) sanitized[key] = 'true'
+    } else if (typeof rawVal === 'number') {
+      if (Number.isFinite(rawVal)) sanitized[key] = rawVal
+    } else if (typeof rawVal === 'string') {
+      const cleaned = sanitizePlainTextValue(rawVal, 2000)
+      if (cleaned) sanitized[key] = cleaned
+    } else if (Array.isArray(rawVal)) {
+      const cleanedArr = rawVal
+        .map((v) => sanitizePlainTextValue(v, 120))
+        .filter(Boolean)
+      if (cleanedArr.length > 0) sanitized[key] = cleanedArr
+    }
+  }
+
+  if (selectedExperiences.length > 0) {
+    sanitized.experiences = Array.from(new Set(selectedExperiences))
+  }
+  if (submissionToken) {
+    sanitized._submissionToken = submissionToken
+  }
+
+  const flexibleDest = sanitized.flexibleDestination === 'true'
+  const destStr = typeof sanitized.destination === 'string' ? sanitized.destination : ''
+  const hasDestinationOrFlexible = Boolean(destStr || flexibleDest)
+
+  const departureDate =
+    typeof sanitized.departureDate === 'string' ? sanitized.departureDate : ''
+  const returnDate = typeof sanitized.returnDate === 'string' ? sanitized.returnDate : ''
+
+  if (departureDate && !DATE_ISO_REGEX.test(departureDate)) {
+    errors.departureDate = 'Departure date must use YYYY-MM-DD format.'
+  }
+  if (returnDate && !DATE_ISO_REGEX.test(returnDate)) {
+    errors.returnDate = 'Return date must use YYYY-MM-DD format.'
+  }
+  if (
+    departureDate &&
+    returnDate &&
+    DATE_ISO_REGEX.test(departureDate) &&
+    DATE_ISO_REGEX.test(returnDate) &&
+    returnDate < departureDate
+  ) {
+    errors.returnDate = 'Return date cannot be earlier than departure date.'
+  }
+
+  const daysParsed = parseOptionalBoundedInt(sanitized.days, 1, 365, 'Number of travel days')
+  if (daysParsed.error) errors.days = daysParsed.error
+  const adultsParsed = parseOptionalBoundedInt(sanitized.adults, 0, 100, 'Adults')
+  if (adultsParsed.error) errors.adults = adultsParsed.error
+  const childrenParsed = parseOptionalBoundedInt(sanitized.children, 0, 100, 'Children')
+  if (childrenParsed.error) errors.children = childrenParsed.error
+  const roomsParsed = parseOptionalBoundedInt(sanitized.rooms, 0, 50, 'Rooms')
+  if (roomsParsed.error) errors.rooms = roomsParsed.error
+
+  if (sanitized.budget !== undefined && sanitized.budget !== '') {
+    const budgetNum = Number(String(sanitized.budget).trim())
+    if (!Number.isFinite(budgetNum) || budgetNum < 0 || budgetNum > 1000000000) {
+      errors.budget = 'Estimated budget must be a valid non-negative number.'
+    }
+  }
+
+  const derivedPreferredDate =
+    departureDate && returnDate
+      ? `${departureDate} to ${returnDate}`
+      : departureDate || (sanitized.flexibleDates === 'true' ? 'Flexible dates' : undefined)
+
+  return {
+    sanitized,
+    errors,
+    derivedDestination: destStr || (flexibleDest ? 'Flexible — Inspire me' : undefined),
+    derivedPreferredDate,
+    derivedAdults: adultsParsed.value,
+    derivedChildren: childrenParsed.value,
+    derivedMessage:
+      typeof sanitized.requirements === 'string' ? sanitized.requirements : undefined,
+    hasDestinationOrFlexible,
+  }
+}
 
 function extractClientIp(req: {
   ip?: string
@@ -262,6 +406,7 @@ router.get('/site-settings', async (_req, res) => {
     const settings = await prisma.websiteSetting.findUnique({
       where: { id: 'site-settings' },
     })
+    res.setHeader('Cache-Control', 'no-store')
     res.json({ settings })
   } catch (err) {
     console.error('[Public] Site settings error:', err)
@@ -288,6 +433,23 @@ router.post('/enquiries', async (req, res) => {
     }
 
     const input = parsed.data
+    const cleanName = sanitizePlainTextValue(input.name, 120)
+    const cleanMessage = input.message ? sanitizePlainTextValue(input.message, 4000) : undefined
+    const cleanDestination = input.destination
+      ? sanitizePlainTextValue(input.destination, 250)
+      : undefined
+    const cleanSubject = input.subject ? sanitizePlainTextValue(input.subject, 160) : undefined
+    const cleanPreferredDate = input.preferredDate
+      ? sanitizePlainTextValue(input.preferredDate, 40)
+      : undefined
+
+    if (cleanName.length < 2) {
+      res.status(400).json({
+        error: 'Please correct the highlighted fields.',
+        errors: { name: 'Please enter your full name.' },
+      })
+      return
+    }
 
     if (input.whatsapp && !/^[+\d][\d\s()-]{7,24}$/.test(input.whatsapp)) {
       res.status(400).json({
@@ -297,7 +459,7 @@ router.post('/enquiries', async (req, res) => {
       return
     }
 
-    if (input.type !== 'custom-trip' && !input.message) {
+    if (input.type !== 'custom-trip' && !cleanMessage) {
       res.status(400).json({
         error: 'Please correct the highlighted fields.',
         errors: { message: 'Please enter a message or enquiry details.' },
@@ -306,13 +468,93 @@ router.post('/enquiries', async (req, res) => {
     }
 
     let safeTripDetails: Prisma.InputJsonValue | undefined
+    let normalizedDetails: ReturnType<typeof normalizeAndValidateTripDetails> | null = null
     if (input.tripDetails) {
       const serialized = JSON.stringify(input.tripDetails)
       if (serialized.length > 12000) {
         res.status(400).json({ error: 'Trip details exceed the allowed size.' })
         return
       }
-      safeTripDetails = JSON.parse(serialized) as Prisma.InputJsonValue
+      normalizedDetails = normalizeAndValidateTripDetails(
+        JSON.parse(serialized) as Record<string, unknown>,
+        input.submissionToken,
+      )
+      if (Object.keys(normalizedDetails.errors).length > 0) {
+        res.status(400).json({
+          error: 'Please correct the highlighted trip planning fields.',
+          errors: normalizedDetails.errors,
+        })
+        return
+      }
+      if (normalizedDetails.sanitized) {
+        safeTripDetails = normalizedDetails.sanitized as Prisma.InputJsonValue
+      }
+    }
+
+    const finalDestination = cleanDestination ?? normalizedDetails?.derivedDestination
+    const finalPreferredDate = cleanPreferredDate ?? normalizedDetails?.derivedPreferredDate
+    const finalAdults = input.adults ?? normalizedDetails?.derivedAdults
+    const finalChildren = input.children ?? normalizedDetails?.derivedChildren
+    const finalMessage = cleanMessage ?? normalizedDetails?.derivedMessage
+
+    if (
+      input.type === 'custom-trip' &&
+      !finalDestination &&
+      !normalizedDetails?.hasDestinationOrFlexible
+    ) {
+      res.status(400).json({
+        error: 'Please choose a destination or select "I’m flexible — inspire me".',
+        errors: { destination: 'Please enter a destination or select flexible destination.' },
+      })
+      return
+    }
+
+    // Prevent accidental duplicate submissions from repeated clicks or retries
+    const duplicateWindowStart = new Date(Date.now() - 2 * 60 * 1000)
+    const recentEnquiries = await prisma.enquiry.findMany({
+      where: {
+        email: input.email,
+        phone: input.phone,
+        type: ENQUIRY_TYPE_MAP[input.type],
+        createdAt: { gte: duplicateWindowStart },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    })
+
+    const duplicateMatch = recentEnquiries.find((recent) => {
+      const recentTrip =
+        recent.tripDetails && typeof recent.tripDetails === 'object' && !Array.isArray(recent.tripDetails)
+          ? (recent.tripDetails as Record<string, unknown>)
+          : null
+      if (input.submissionToken && recentTrip?._submissionToken === input.submissionToken) {
+        return true
+      }
+      return (
+        (recent.destination ?? null) === (finalDestination ?? null) &&
+        (recent.preferredDate ?? null) === (finalPreferredDate ?? null) &&
+        (recent.message ?? null) === (finalMessage ?? null) &&
+        (recent.adults ?? null) === (finalAdults ?? null) &&
+        (recent.children ?? null) === (finalChildren ?? null) &&
+        (recent.packageIdentifier ?? null) === (input.packageIdentifier ?? null)
+      )
+    })
+
+    if (duplicateMatch) {
+      res.status(200).json({
+        success: true,
+        duplicatePrevented: true,
+        message:
+          'Your enquiry has already been received. Our team will review it and prepare the next steps.',
+        enquiry: {
+          id: duplicateMatch.id,
+          type: input.type,
+          status: duplicateMatch.status,
+          customerId: duplicateMatch.customerId,
+          createdAt: duplicateMatch.createdAt,
+        },
+      })
+      return
     }
 
     const { enquiry, customer, isReturningCustomer } = await prisma.$transaction(async (tx) => {
@@ -329,7 +571,19 @@ router.post('/enquiries', async (req, res) => {
         if (!existingCustomer.email) updateData.email = input.email
         if (!existingCustomer.phone) updateData.phone = input.phone
         if (input.whatsapp && !existingCustomer.whatsapp) updateData.whatsapp = input.whatsapp
-        if (!existingCustomer.name?.trim()) updateData.name = input.name
+        if (!existingCustomer.name?.trim()) updateData.name = cleanName
+        if (safeTripDetails) {
+          const prevPrefs =
+            existingCustomer.preferences &&
+            typeof existingCustomer.preferences === 'object' &&
+            !Array.isArray(existingCustomer.preferences)
+              ? (existingCustomer.preferences as Record<string, unknown>)
+              : {}
+          updateData.preferences = {
+            ...prevPrefs,
+            latestTripPlan: safeTripDetails,
+          } as Prisma.InputJsonValue
+        }
         if (Object.keys(updateData).length > 0) {
           resolvedCustomer = await tx.customer.update({
             where: { id: existingCustomer.id },
@@ -339,7 +593,7 @@ router.post('/enquiries', async (req, res) => {
       } else {
         resolvedCustomer = await tx.customer.create({
           data: {
-            name: input.name,
+            name: cleanName,
             email: input.email,
             phone: input.phone,
             whatsapp: input.whatsapp ?? null,
@@ -354,21 +608,25 @@ router.post('/enquiries', async (req, res) => {
       const createdEnquiry = await tx.enquiry.create({
         data: {
           type: ENQUIRY_TYPE_MAP[input.type],
-          name: input.name,
+          name: cleanName,
           email: input.email,
           phone: input.phone,
           whatsapp: input.whatsapp ?? null,
-          subject: input.subject ?? null,
-          message: input.message ?? null,
+          subject:
+            cleanSubject ??
+            (input.type === 'custom-trip' ? 'Plan Your Trip Enquiry' : null),
+          message: finalMessage ?? null,
           packageName: input.packageName ?? null,
           packageIdentifier: input.packageIdentifier ?? null,
-          destination: input.destination ?? null,
-          preferredDate: input.preferredDate ?? null,
-          adults: input.adults ?? null,
-          children: input.children ?? null,
-          companyName: input.companyName ?? null,
-          businessType: input.businessType ?? null,
-          collaborationInterest: input.collaborationInterest ?? null,
+          destination: finalDestination ?? null,
+          preferredDate: finalPreferredDate ?? null,
+          adults: finalAdults ?? null,
+          children: finalChildren ?? null,
+          companyName: input.companyName ? sanitizePlainTextValue(input.companyName, 180) : null,
+          businessType: input.businessType ? sanitizePlainTextValue(input.businessType, 120) : null,
+          collaborationInterest: input.collaborationInterest
+            ? sanitizePlainTextValue(input.collaborationInterest, 300)
+            : null,
           tripDetails: safeTripDetails ?? undefined,
           status: EnquiryStatus.NEW,
           customerId: resolvedCustomer!.id,
@@ -382,16 +640,20 @@ router.post('/enquiries', async (req, res) => {
       }
     })
 
+    const sourceLabel = input.type === 'custom-trip' ? 'Plan Your Trip' : input.type
+
     await recordActivityLog({
       action: 'ENQUIRY_SUBMITTED',
       entityType: 'Enquiry',
       entityId: enquiry.id,
-      description: `New ${input.type} enquiry submitted by ${input.name} (${input.email}).`,
+      description: `New ${sourceLabel} enquiry submitted by ${cleanName} (${input.email}).`,
       metadata: {
+        source: sourceLabel,
         enquiryType: input.type,
         customerId: customer.id,
         isReturningCustomer,
-        destination: input.destination ?? null,
+        destination: finalDestination ?? null,
+        preferredDate: finalPreferredDate ?? null,
         packageIdentifier: input.packageIdentifier ?? null,
       },
       ipAddress: extractClientIp(req),

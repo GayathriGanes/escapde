@@ -4,6 +4,7 @@ import { NavLink } from 'react-router-dom'
 import type { ApiPackage } from '../../lib/api'
 import { StatusBadge } from '../ui/Badge'
 import { Modal } from '../ui/Modal'
+import { RichTextContent } from '../ui/RichTextContent'
 
 interface PackageDetailsModalProps {
   pkg: ApiPackage | null
@@ -65,9 +66,9 @@ export const PackageDetailsModal: React.FC<PackageDetailsModalProps> = ({
           <h4 className="text-xs font-bold text-[#29271F] uppercase tracking-wider mb-1.5">
             Package Summary
           </h4>
-          <p className="text-[#514A41] leading-relaxed bg-[#FAF8F4] p-3.5 rounded-xl border border-[#DDD6CB]">
-            {pkg.summary || 'No summary added yet.'}
-          </p>
+          <div className="text-[#514A41] leading-relaxed bg-[#FAF8F4] p-3.5 rounded-xl border border-[#DDD6CB]">
+            <RichTextContent value={pkg.summary} emptyFallback="No summary added yet." />
+          </div>
         </div>
 
         {/* Highlights */}

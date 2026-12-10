@@ -1,5 +1,7 @@
 import Image from 'next/image'
 import type { PublicPageSection, PublicSectionItem } from '@/lib/travel-data'
+import { RichTextContent } from '@/components/RichTextContent'
+import { isRichTextEmpty } from '@/lib/rich-text'
 import { ArrowIcon } from './icons'
 
 function getSafeExternalHref(rawUrl: string): string | null {
@@ -107,8 +109,11 @@ function SectionItemsList({ section }: { section: PublicPageSection }) {
                 {item.title?.trim() && (
                   <h3 className="font-display text-2xl text-[#153b36]">{item.title}</h3>
                 )}
-                {item.description?.trim() && (
-                  <p className="mt-2 text-sm leading-6 text-[#60706c]">{item.description}</p>
+                {!isRichTextEmpty(item.description) && (
+                  <RichTextContent
+                    value={item.description}
+                    className="mt-2 text-sm leading-6 text-[#60706c]"
+                  />
                 )}
                 <ItemMeta item={item} />
                 <ItemWebsiteLink item={item} />
@@ -152,8 +157,11 @@ function SectionItemsList({ section }: { section: PublicPageSection }) {
                 {item.title?.trim() && (
                   <h3 className="font-display text-2xl text-[#153b36]">{item.title}</h3>
                 )}
-                {item.description?.trim() && (
-                  <p className="mt-1.5 text-sm leading-6 text-[#60706c]">{item.description}</p>
+                {!isRichTextEmpty(item.description) && (
+                  <RichTextContent
+                    value={item.description}
+                    className="mt-1.5 text-sm leading-6 text-[#60706c]"
+                  />
                 )}
                 <ItemMeta item={item} />
                 <ItemWebsiteLink item={item} />
@@ -195,8 +203,11 @@ function SectionItemsList({ section }: { section: PublicPageSection }) {
               {item.title?.trim() && (
                 <h3 className="font-display text-2xl text-[#153b36]">{item.title}</h3>
               )}
-              {item.description?.trim() && (
-                <p className="mt-2 text-sm leading-6 text-[#60706c]">{item.description}</p>
+              {!isRichTextEmpty(item.description) && (
+                <RichTextContent
+                  value={item.description}
+                  className="mt-2 text-sm leading-6 text-[#60706c]"
+                />
               )}
               <ItemMeta item={item} />
             </div>
@@ -229,10 +240,11 @@ export function DestinationSections({ sections }: { sections: PublicPageSection[
               {section.title?.trim() && (
                 <h2 className="section-title mt-3">{section.title}</h2>
               )}
-              {section.description?.trim() && (
-                <p className="mt-4 max-w-2xl text-sm leading-7 text-[#60706c]">
-                  {section.description}
-                </p>
+              {!isRichTextEmpty(section.description) && (
+                <RichTextContent
+                  value={section.description}
+                  className="mt-4 max-w-2xl text-sm leading-7 text-[#60706c]"
+                />
               )}
             </div>
             {section.image?.url && (

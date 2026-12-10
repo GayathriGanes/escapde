@@ -12,6 +12,8 @@ import {
 import type { ApiDestination, ApiPageSection, ApiSectionItem } from '../../lib/api'
 import { StatusBadge } from '../ui/Badge'
 import { Modal } from '../ui/Modal'
+import { RichTextContent } from '../ui/RichTextContent'
+import { isRichTextEmpty } from '../../lib/richText'
 import { formatDestinationTypeLabel, getPublicWebsiteBaseUrl } from './helpers'
 
 interface DestinationPreviewModalProps {
@@ -125,8 +127,11 @@ function renderSectionItems(section: ApiPageSection) {
                     {item.title}
                   </h4>
                 )}
-                {item.description?.trim() && (
-                  <p className="text-xs leading-relaxed text-[#514A41]">{item.description}</p>
+                {!isRichTextEmpty(item.description) && (
+                  <RichTextContent
+                    value={item.description}
+                    className="text-xs leading-relaxed text-[#514A41]"
+                  />
                 )}
 
                 {metaChips.length > 0 && (
@@ -243,10 +248,11 @@ export const DestinationPreviewModal: React.FC<DestinationPreviewModalProps> = (
             <h2 className="mt-2 text-3xl sm:text-5xl font-bold tracking-tight font-display">
               {destination.name}
             </h2>
-            {(destination.introduction || destination.shortDescription) && (
-              <p className="mt-3 text-sm leading-relaxed text-white/85">
-                {destination.introduction || destination.shortDescription}
-              </p>
+            {!isRichTextEmpty(destination.introduction || destination.shortDescription) && (
+              <RichTextContent
+                value={destination.introduction || destination.shortDescription}
+                className="rich-text-content-inverse mt-3 text-sm leading-relaxed text-white/85"
+              />
             )}
             {destination.showTags !== false && destination.tags.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-1.5">
@@ -281,10 +287,11 @@ export const DestinationPreviewModal: React.FC<DestinationPreviewModalProps> = (
                     <h3 className="text-xl font-bold text-[#153b36] font-display">
                       {sec.title}
                     </h3>
-                    {sec.description?.trim() && (
-                      <p className="text-xs leading-relaxed text-[#514A41] max-w-2xl">
-                        {sec.description}
-                      </p>
+                    {!isRichTextEmpty(sec.description) && (
+                      <RichTextContent
+                        value={sec.description}
+                        className="text-xs leading-relaxed text-[#514A41] max-w-2xl"
+                      />
                     )}
                   </div>
                   {sec.image?.url && (

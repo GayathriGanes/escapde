@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { ApiItineraryDay, ApiTextEntry } from '../../lib/api'
 import { Drawer } from '../ui/Drawer'
+import { RichTextEditor } from '../ui/RichTextEditor'
 
 interface ItineraryDayDrawerProps {
   isOpen: boolean
@@ -171,12 +172,11 @@ export const ItineraryDayDrawer: React.FC<ItineraryDayDrawerProps> = ({
           <label className="block text-[11px] font-bold uppercase tracking-wider text-[#514A41] mb-1">
             Day Description
           </label>
-          <textarea
-            rows={3}
+          <RichTextEditor
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={setDescription}
             placeholder="Describe the rhythm of the day, key sights, and pace..."
-            className="w-full rounded-xl border border-[#8E8476] bg-[#FFFDFC] p-3 text-xs leading-relaxed"
+            ariaLabel="Day description"
           />
         </div>
 
@@ -274,12 +274,12 @@ export const ItineraryDayDrawer: React.FC<ItineraryDayDrawerProps> = ({
           <label className="block text-[11px] font-bold uppercase tracking-wider text-[#514A41] mb-1">
             Additional Planner Notes (Optional)
           </label>
-          <textarea
-            rows={2}
+          <RichTextEditor
+            compact
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={setNotes}
             placeholder="Special timings, weather guidance, or optional upgrades..."
-            className="w-full rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-2.5 text-xs"
+            ariaLabel="Additional planner notes"
           />
         </div>
       </form>

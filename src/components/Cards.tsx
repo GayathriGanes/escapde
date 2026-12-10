@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import type { Destination, Media, Package } from '@/payload-types'
 import type { PublicDestination, PublicPackage } from '@/lib/travel-data'
+import { stripHtmlToPlainText } from '@/lib/rich-text'
 import { ArrowIcon } from './icons'
 
 export function mediaValue(value: string | Media | null | undefined) {
@@ -35,7 +36,7 @@ export function DestinationCard({ destination }: { destination: Destination | Pu
           <p className="eyebrow">{destination.countryOrRegion}</p>
           <h3 className="font-display mt-2 text-3xl text-[#153b36]">{destination.name}</h3>
           <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#5d6764]">
-            {destination.shortDescription || destination.introduction || ''}
+            {stripHtmlToPlainText(destination.shortDescription || destination.introduction)}
           </p>
           <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#986c3d]">
             Explore destination <ArrowIcon className="size-4" />

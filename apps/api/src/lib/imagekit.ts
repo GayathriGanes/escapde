@@ -2,6 +2,7 @@ import path from 'path'
 import ImageKit, { toFile } from '@imagekit/nodejs'
 
 export const IMAGEKIT_MEDIA_FOLDER = '/escapde-media'
+export const IMAGEKIT_BRANDING_FOLDER = `${IMAGEKIT_MEDIA_FOLDER}/branding`
 
 interface ImageKitConfig {
   publicKey: string

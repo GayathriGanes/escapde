@@ -11,6 +11,7 @@ import homepageDestinationsRouter from './routes/homepageDestinations.js'
 import mediaRouter, { serveMediaFileHandler } from './routes/media.js'
 import packagesRouter from './routes/packages.js'
 import publicRouter from './routes/public.js'
+import siteSettingsRouter from './routes/siteSettings.js'
 
 const app: Express = express()
 const port = Number(process.env.PORT) || 5000
@@ -49,6 +50,7 @@ app.use('/api/packages', packagesRouter)
 app.use('/api/enquiries', enquiriesRouter)
 app.use('/api/customers', customersRouter)
 app.use('/api/activity-logs', activityLogsRouter)
+app.use('/api/site-settings', siteSettingsRouter)
 app.use('/api/public', publicRouter)
 
 if (process.env.NODE_ENV !== 'test') {

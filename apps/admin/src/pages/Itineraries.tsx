@@ -28,6 +28,8 @@ import {
   type PackageFormPayload,
 } from '../lib/api'
 import { Badge, StatusBadge } from '../components/ui/Badge'
+import { RichTextContent } from '../components/ui/RichTextContent'
+import { isRichTextEmpty } from '../lib/richText'
 import { ConfirmationDialog } from '../components/destinations/ConfirmationDialog'
 import { ItineraryDayDrawer } from '../components/packages/ItineraryDayDrawer'
 import { ItineraryPreviewModal } from '../components/packages/ItineraryPreviewModal'
@@ -303,7 +305,12 @@ export const Itineraries: React.FC = () => {
               <h3 className="text-lg font-bold text-[#29271F] font-display mt-1">
                 {currentPackage.title}
               </h3>
-              <p className="text-xs text-[#746B60] mt-0.5">{currentPackage.summary}</p>
+              {!isRichTextEmpty(currentPackage.summary) && (
+                <RichTextContent
+                  value={currentPackage.summary}
+                  className="text-xs text-[#746B60] mt-0.5"
+                />
+              )}
             </div>
 
             <div className="text-right sm:border-l sm:border-[#E8E2D8] sm:pl-6 shrink-0">
@@ -410,10 +417,11 @@ export const Itineraries: React.FC = () => {
                       </div>
                     </div>
 
-                    {day.description && (
-                      <p className="text-xs sm:text-sm text-[#514A41] leading-relaxed">
-                        {day.description}
-                      </p>
+                    {!isRichTextEmpty(day.description) && (
+                      <RichTextContent
+                        value={day.description}
+                        className="text-xs sm:text-sm text-[#514A41] leading-relaxed"
+                      />
                     )}
 
                     {day.activities.length > 0 && (

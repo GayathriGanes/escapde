@@ -22,6 +22,7 @@ import { StatCard } from '../components/ui/StatCard';
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { enquiriesApi, type ApiEnquiry } from '../lib/api';
+import { stripHtmlToPlainText } from '../lib/richText';
 import {
   INITIAL_DESTINATIONS,
   INITIAL_PACKAGES,
@@ -361,7 +362,7 @@ export const Dashboard: React.FC = () => {
                   {pkg.title}
                 </h4>
                 <p className="text-xs text-[#746B60] line-clamp-1 mt-1">
-                  {pkg.summary}
+                  {stripHtmlToPlainText(pkg.summary)}
                 </p>
 
                 <div className="mt-4 flex items-center justify-between border-t border-[#E8E2D8] pt-3 text-xs">

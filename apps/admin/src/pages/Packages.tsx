@@ -25,6 +25,7 @@ import {
   type PackageFormPayload,
 } from '../lib/api'
 import { Badge, StatusBadge } from '../components/ui/Badge'
+import { stripHtmlToPlainText } from '../lib/richText'
 import { ConfirmationDialog } from '../components/destinations/ConfirmationDialog'
 import { VisibilityToggle } from '../components/destinations/VisibilityToggle'
 import { PackageDetailsModal } from '../components/packages/PackageDetailsModal'
@@ -441,7 +442,9 @@ export const Packages: React.FC = () => {
 
                 <div className="px-4 pb-3">
                   <h3 className="text-base font-bold text-[#29271F] font-display">{pkg.title}</h3>
-                  <p className="text-xs text-[#746B60] mt-1 line-clamp-2">{pkg.summary}</p>
+                  <p className="text-xs text-[#746B60] mt-1 line-clamp-2">
+                    {stripHtmlToPlainText(pkg.summary)}
+                  </p>
                 </div>
 
                 <div className="mx-4 mb-3 grid grid-cols-2 gap-2 rounded-xl border border-[#E8E2D8] bg-[#FAF8F4] p-3 text-xs">

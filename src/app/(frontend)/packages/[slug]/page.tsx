@@ -5,6 +5,8 @@ import type { Metadata } from 'next'
 import { mediaValue, PackageCard } from '@/components/Cards'
 import { EnquiryForm } from '@/components/EnquiryForm'
 import { Itinerary } from '@/components/Itinerary'
+import { RichTextContent } from '@/components/RichTextContent'
+import { stripHtmlToPlainText } from '@/lib/rich-text'
 import { getPackage, getPackages } from '@/lib/travel-data'
 
 export const dynamic = 'force-dynamic'
@@ -14,7 +16,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const item = await getPackage((await params).slug)
-  return item ? { title: item.title, description: item.summary } : {}
+  const metaDesc = stripHtmlToPlainText(item?.summary)
+  return item ? { title: item.title, description: metaDesc || undefined } : {}
 }
 export default async function PackageDetail({ params }: { params: Promise<{ slug: string }> }) {
   const item = await getPackage((await params).slug)
@@ -101,7 +104,10 @@ export default async function PackageDetail({ params }: { params: Promise<{ slug
           <div>
             <p className="eyebrow">Package overview</p>
             <h2 className="section-title mt-4">Designed as a beginning, not a boundary.</h2>
-            <p className="mt-7 max-w-3xl text-lg leading-8 text-[#5e6d69]">{item.summary}</p>
+            <RichTextContent
+              value={item.summary}
+              className="mt-7 max-w-3xl text-lg leading-8 text-[#5e6d69]"
+            />
             <div className="mt-10 grid gap-4 sm:grid-cols-3">
               {item.highlights.map((h) => (
                 <div key={h.id} className="rounded-2xl border border-[#173d3820] bg-white p-5">

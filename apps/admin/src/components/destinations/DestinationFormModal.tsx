@@ -28,6 +28,8 @@ import {
   type PublishingStatus,
 } from '../../lib/api'
 import { Drawer } from '../ui/Drawer'
+import { RichTextEditor } from '../ui/RichTextEditor'
+import { sanitizeRichText, stripHtmlToPlainText } from '../../lib/richText'
 import { DestinationPageBuilder } from './DestinationPageBuilder'
 import { VisibilityToggle } from './VisibilityToggle'
 import {
@@ -255,10 +257,11 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
       return
     }
 
-    const trimmedDesc = description.trim()
+    const sanitizedDesc = sanitizeRichText(description)
+    const plainDesc = stripHtmlToPlainText(sanitizedDesc)
     const computedShort =
       shortSummary.trim() ||
-      (trimmedDesc.length > 180 ? `${trimmedDesc.slice(0, 177)}...` : trimmedDesc)
+      (plainDesc.length > 180 ? `${plainDesc.slice(0, 177)}...` : plainDesc)
 
     setIsSaving(true)
     try {
@@ -269,7 +272,7 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
           countryOrRegion: countryOrRegion.trim(),
           type,
           shortDescription: computedShort || null,
-          introduction: trimmedDesc || null,
+          introduction: sanitizedDesc || null,
           heroImageId: heroImageId || null,
           gallery: galleryIds.map((id) => ({ image: id })),
           bestTime: bestTime.trim() || null,
@@ -539,12 +542,11 @@ export const DestinationFormModal: React.FC<DestinationFormModalProps> = ({
             <label className="block text-[11px] font-bold uppercase tracking-wider text-[#514A41] mb-1.5">
               Description (Optional)
             </label>
-            <textarea
-              rows={4}
+            <RichTextEditor
               value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              onChange={setDescription}
               placeholder="Write a rich overview of the destination, landscapes, experiences, and travel rhythm..."
-              className="w-full rounded-xl border border-[#8E8476] bg-[#FFFDFC] p-3 text-xs text-[#29271F] placeholder:text-[#8E8476] leading-relaxed"
+              ariaLabel="Destination description"
             />
             {mode === 'edit' && shortSummary && (
               <div className="mt-2">

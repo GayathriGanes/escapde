@@ -30,6 +30,16 @@ function extractCustomerPreferences(preferences: Prisma.JsonValue | null): strin
       const value = plan[key]
       if (typeof value === 'string' && value.trim()) {
         tags.push(value.trim())
+      } else if (Array.isArray(value)) {
+        for (const item of value) {
+          if (typeof item === 'string' && item.trim()) tags.push(item.trim())
+        }
+      }
+    }
+    for (const [key, value] of Object.entries(plan)) {
+      if (key.startsWith('experience_') && (value === 'true' || value === true)) {
+        const expName = key.slice('experience_'.length).trim()
+        if (expName) tags.push(expName)
       }
     }
     return Array.from(new Set(tags)).slice(0, 6)

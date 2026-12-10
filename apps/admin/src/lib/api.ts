@@ -289,6 +289,7 @@ export type EnquiryType = 'general' | 'package' | 'custom-trip' | 'partnership'
 export interface ApiEnquiry {
   id: string
   type: EnquiryType
+  sourceLabel?: string
   name: string
   email: string
   phone: string
@@ -309,6 +310,12 @@ export interface ApiEnquiry {
   assignedTo: string
   assignedToId: string | null
   customerId: string | null
+  customer?: {
+    id: string
+    name: string
+    email: string | null
+    phone: string | null
+  } | null
   createdAt: string
   updatedAt: string
 }
@@ -531,11 +538,29 @@ export const packagesApi = {
   },
 }
 
+export interface ApiSiteSettings {
+  id: string
+  brandName: string
+  tagline: string
+  phone: string
+  email: string
+  instagram: string
+  address: string
+  whatsapp?: string | null
+  businessHours?: string | null
+  logoUrl?: string | null
+  faviconUrl?: string | null
+  defaultSeoTitle?: string | null
+  defaultSeoDescription?: string | null
+  homePageDestinationLimit: number
+  updatedAt: string
+}
+
 export const mediaApi = {
   list() {
     return apiFetch<{ media: ApiMedia[] }>('/api/media')
   },
-  async uploadFile(file: File, alt?: string) {
+  async uploadFile(file: File, alt?: string, purpose: 'general' | 'branding' = 'general') {
     const dataBase64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
       reader.onload = () => resolve(String(reader.result || ''))
@@ -543,14 +568,104 @@ export const mediaApi = {
       reader.readAsDataURL(file)
     })
 
+    const inferredMime =
+      file.type || (file.name.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg')
+
     return apiFetch<{ media: ApiMedia }>('/api/media/upload', {
       method: 'POST',
       body: JSON.stringify({
         filename: file.name,
-        mimeType: file.type || 'image/jpeg',
+        mimeType: inferredMime,
         alt: alt?.trim() || file.name.replace(/\.[^.]+$/, ''),
         dataBase64,
+        purpose,
       }),
+    })
+  },
+  async uploadBrandingLogo(
+    file: File,
+    onProgress?: (percent: number) => void,
+    alt?: string,
+  ): Promise<{ media: ApiMedia }> {
+    onProgress?.(10)
+    const dataBase64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result || ''))
+      reader.onerror = () => reject(new Error('Failed to read selected logo file.'))
+      reader.readAsDataURL(file)
+    })
+    onProgress?.(25)
+
+    const inferredMime =
+      file.type || (file.name.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'image/png')
+
+    const payload = JSON.stringify({
+      filename: file.name,
+      mimeType: inferredMime,
+      alt: alt?.trim() || 'Escapde Travels Logo',
+      dataBase64,
+      purpose: 'branding',
+    })
+
+    return new Promise<{ media: ApiMedia }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', '/api/media/upload')
+      xhr.withCredentials = true
+      xhr.setRequestHeader('Content-Type', 'application/json')
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          const uploadFraction = event.loaded / event.total
+          onProgress?.(Math.min(85, Math.round(25 + uploadFraction * 60)))
+        }
+      }
+
+      xhr.onload = () => {
+        onProgress?.(95)
+        let data: { media?: ApiMedia; error?: string } | null = null
+        try {
+          data = xhr.responseText ? JSON.parse(xhr.responseText) : null
+        } catch {
+          data = null
+        }
+
+        if (xhr.status >= 200 && xhr.status < 300 && data?.media) {
+          onProgress?.(100)
+          resolve({ media: data.media })
+          return
+        }
+
+        if (xhr.status === 401 && typeof window !== 'undefined' && window.location.pathname !== '/login') {
+          localStorage.removeItem('escapde_admin_auth')
+          window.location.href = '/login'
+        }
+
+        reject(
+          new ApiError(
+            data?.error || `Logo upload failed with status ${xhr.status}`,
+            xhr.status || 500,
+            (data as Record<string, unknown>) || undefined,
+          ),
+        )
+      }
+
+      xhr.onerror = () => {
+        reject(new ApiError('Network error while uploading logo.', 0))
+      }
+
+      xhr.send(payload)
+    })
+  },
+}
+
+export const siteSettingsApi = {
+  get() {
+    return apiFetch<{ settings: ApiSiteSettings }>('/api/site-settings')
+  },
+  updateLogo(logoUrl: string | null) {
+    return apiFetch<{ settings: ApiSiteSettings }>('/api/site-settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ logoUrl }),
     })
   },
 }

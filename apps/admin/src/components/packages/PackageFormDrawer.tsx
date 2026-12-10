@@ -24,6 +24,7 @@ import {
   type PublishingStatus,
 } from '../../lib/api'
 import { Drawer } from '../ui/Drawer'
+import { RichTextEditor } from '../ui/RichTextEditor'
 import { VisibilityToggle } from '../destinations/VisibilityToggle'
 import { slugifyName } from '../destinations/helpers'
 
@@ -577,12 +578,11 @@ export const PackageFormDrawer: React.FC<PackageFormDrawerProps> = ({
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#514A41] mb-1">
                   Package Summary
                 </label>
-                <textarea
-                  rows={3}
+                <RichTextEditor
                   value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
+                  onChange={setSummary}
                   placeholder="Describe the journey pace, highlights, and travel style..."
-                  className="w-full rounded-xl border border-[#8E8476] bg-[#FFFDFC] p-3 text-xs"
+                  ariaLabel="Package summary"
                 />
               </div>
             </section>
@@ -965,12 +965,12 @@ export const PackageFormDrawer: React.FC<PackageFormDrawerProps> = ({
                   />
                 </div>
 
-                <textarea
-                  rows={2}
+                <RichTextEditor
+                  compact
                   placeholder="Day description..."
                   value={day.description}
-                  onChange={(e) => updateDay(day.id, { description: e.target.value })}
-                  className="w-full rounded-xl border border-[#8E8476] bg-[#FFFDFC] p-2.5 text-xs"
+                  onChange={(html) => updateDay(day.id, { description: html })}
+                  ariaLabel={`Day ${day.day} description`}
                 />
 
                 <div className="flex flex-wrap items-center gap-3">

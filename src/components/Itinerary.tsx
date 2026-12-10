@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import type { Package } from '@/payload-types'
 import type { PublicPackage } from '@/lib/travel-data'
+import { RichTextContent } from '@/components/RichTextContent'
+import { isRichTextEmpty } from '@/lib/rich-text'
 
 export function Itinerary({ item }: { item: Package | PublicPackage }) {
   const [open, setOpen] = useState<number[]>([1])
@@ -60,7 +62,10 @@ export function Itinerary({ item }: { item: Package | PublicPackage }) {
                 </button>
                 {expanded && (
                   <div className="border-t border-[#173d3815] px-5 pb-7 pt-5 md:px-7">
-                    <p className="leading-7 text-[#5d6966]">{entry.description}</p>
+                    <RichTextContent
+                      value={entry.description}
+                      className="leading-7 text-[#5d6966]"
+                    />
                     {!!entry.meals?.length && (
                       <div className="mt-5 flex flex-wrap gap-2">
                         {entry.meals.map((meal) => (
@@ -94,12 +99,11 @@ export function Itinerary({ item }: { item: Package | PublicPackage }) {
                             {entry.accommodation}
                           </p>
                         )}
-                        {entry.notes && (
-                          <p>
+                        {!isRichTextEmpty(entry.notes) && (
+                          <div>
                             <strong className="text-[#153b36]">Note</strong>
-                            <br />
-                            {entry.notes}
-                          </p>
+                            <RichTextContent value={entry.notes} className="mt-1 leading-6" />
+                          </div>
                         )}
                       </div>
                     </div>

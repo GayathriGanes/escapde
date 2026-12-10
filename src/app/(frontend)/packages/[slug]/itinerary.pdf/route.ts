@@ -1,4 +1,5 @@
 import { getPackage, getSiteSettings } from '@/lib/travel-data'
+import { stripHtmlToPlainText } from '@/lib/rich-text'
 
 export const dynamic = 'force-dynamic'
 
@@ -70,7 +71,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     '',
     ...item.itinerary.flatMap((day) => [
       `DAY ${String(day.day).padStart(2, '0')} - ${day.title.toUpperCase()} | ${day.location}`,
-      ...wrap(day.description),
+      ...wrap(stripHtmlToPlainText(day.description)),
       ...(day.activities ?? []).flatMap((activity) => wrap(`- ${activity.text}`)),
       ...(day.meals?.length ? [`Meals: ${day.meals.join(', ')}`] : []),
       ...(day.transfer ? wrap(`Transfer: ${day.transfer}`) : []),

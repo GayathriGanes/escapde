@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { ExternalLink, Globe } from 'lucide-react'
 import type { ApiPackage } from '../../lib/api'
 import { Modal } from '../ui/Modal'
+import { RichTextContent } from '../ui/RichTextContent'
+import { isRichTextEmpty } from '../../lib/richText'
 import { getPublicWebsiteBaseUrl } from '../destinations/helpers'
 
 interface ItineraryPreviewModalProps {
@@ -109,8 +111,11 @@ export const ItineraryPreviewModal: React.FC<ItineraryPreviewModalProps> = ({
 
                   {expanded && (
                     <div className="border-t border-[#173d3815] px-5 pb-5 pt-4 text-xs space-y-4">
-                      {entry.description && (
-                        <p className="leading-6 text-[#5d6966]">{entry.description}</p>
+                      {!isRichTextEmpty(entry.description) && (
+                        <RichTextContent
+                          value={entry.description}
+                          className="leading-6 text-[#5d6966]"
+                        />
                       )}
                       {entry.meals.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
@@ -148,10 +153,11 @@ export const ItineraryPreviewModal: React.FC<ItineraryPreviewModalProps> = ({
                               <strong className="text-[#153b36]">Stay:</strong> {entry.accommodation}
                             </p>
                           )}
-                          {entry.notes && (
-                            <p>
-                              <strong className="text-[#153b36]">Note:</strong> {entry.notes}
-                            </p>
+                          {!isRichTextEmpty(entry.notes) && (
+                            <div className="space-y-1">
+                              <strong className="block text-[#153b36]">Note:</strong>
+                              <RichTextContent value={entry.notes} className="leading-5" />
+                            </div>
                           )}
                         </div>
                       </div>

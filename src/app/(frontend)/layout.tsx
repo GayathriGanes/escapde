@@ -65,7 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </a>
         )}
         <div id="root" tabIndex={-1}>
-          <Header />
+          <Header settings={settings} />
           {children}
           <Footer settings={settings} />
           <WhatsAppButton />

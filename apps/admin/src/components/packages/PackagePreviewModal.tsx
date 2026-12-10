@@ -3,6 +3,8 @@ import { ExternalLink, EyeOff, Globe } from 'lucide-react'
 import type { ApiPackage } from '../../lib/api'
 import { StatusBadge } from '../ui/Badge'
 import { Modal } from '../ui/Modal'
+import { RichTextContent } from '../ui/RichTextContent'
+import { isRichTextEmpty } from '../../lib/richText'
 import { getPublicWebsiteBaseUrl } from '../destinations/helpers'
 
 interface PackagePreviewModalProps {
@@ -124,10 +126,11 @@ export const PackagePreviewModal: React.FC<PackagePreviewModalProps> = ({
 
         {/* Summary & Highlights */}
         <div className="space-y-4">
-          {pkg.summary && (
-            <p className="text-sm leading-relaxed text-[#5e6d69] rounded-2xl border border-[#E8E2D8] bg-[#FAF8F4] p-4">
-              {pkg.summary}
-            </p>
+          {!isRichTextEmpty(pkg.summary) && (
+            <RichTextContent
+              value={pkg.summary}
+              className="text-sm leading-relaxed text-[#5e6d69] rounded-2xl border border-[#E8E2D8] bg-[#FAF8F4] p-4"
+            />
           )}
           {pkg.highlights.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-3">
@@ -159,7 +162,9 @@ export const PackagePreviewModal: React.FC<PackagePreviewModalProps> = ({
                     Day {String(d.day).padStart(2, '0')} · {d.location || pkg.destinationName}
                   </span>
                   <p className="font-bold text-[#153b36] mt-0.5">{d.title}</p>
-                  {d.description && <p className="text-[#514A41] mt-1">{d.description}</p>}
+                  {!isRichTextEmpty(d.description) && (
+                    <RichTextContent value={d.description} className="text-[#514A41] mt-1" />
+                  )}
                 </div>
               ))}
             </div>

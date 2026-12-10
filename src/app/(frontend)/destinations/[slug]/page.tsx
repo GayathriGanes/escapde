@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { PackageCard, mediaValue } from '@/components/Cards'
 import { DestinationSections } from '@/components/DestinationSections'
+import { RichTextContent } from '@/components/RichTextContent'
+import { isRichTextEmpty, stripHtmlToPlainText } from '@/lib/rich-text'
 import { getDestination, getPackages } from '@/lib/travel-data'
 
 export const dynamic = 'force-dynamic'
@@ -14,7 +16,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const item = await getDestination((await params).slug)
-  return item ? { title: item.name, description: item.shortDescription || item.introduction || undefined } : {}
+  const metaDesc = stripHtmlToPlainText(item?.shortDescription || item?.introduction)
+  return item ? { title: item.name, description: metaDesc || undefined } : {}
 }
 export default async function DestinationDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
@@ -55,8 +58,12 @@ export default async function DestinationDetail({ params }: { params: Promise<{ 
             <h1 className="font-display mt-4 text-[clamp(4rem,10vw,8rem)] leading-[.8]">
               {item.name}
             </h1>
-            {descriptionText && (
-              <p className="mt-6 max-w-2xl text-lg leading-8 text-white/75">{descriptionText}</p>
+            {!isRichTextEmpty(descriptionText) && (
+              <RichTextContent
+                value={descriptionText}
+                inverse
+                className="mt-6 max-w-2xl text-lg leading-8 text-white/80"
+              />
             )}
             {showTags && (
               <div className="mt-6 flex flex-wrap gap-2">
@@ -87,7 +94,10 @@ export default async function DestinationDetail({ params }: { params: Promise<{ 
                     item.attractions.map((a) => (
                       <div key={a.id} className="rounded-2xl bg-white p-6">
                         <h3 className="font-display text-2xl text-[#153b36]">{a.name}</h3>
-                        <p className="mt-2 text-sm leading-6 text-[#60706c]">{a.description}</p>
+                        <RichTextContent
+                          value={a.description}
+                          className="mt-2 text-sm leading-6 text-[#60706c]"
+                        />
                       </div>
                     ))
                   ) : item.highlights?.length ? (
@@ -104,10 +114,17 @@ export default async function DestinationDetail({ params }: { params: Promise<{ 
                       <h3 className="font-display text-2xl text-[#153b36]">
                         Tailored experiences in {item.name}
                       </h3>
-                      <p className="mt-2 text-sm leading-6 text-[#60706c]">
-                        {descriptionText ||
-                          `Speak with our travel planners to shape a custom itinerary across ${item.name} around your pace and preferences.`}
-                      </p>
+                      {!isRichTextEmpty(descriptionText) ? (
+                        <RichTextContent
+                          value={descriptionText}
+                          className="mt-2 text-sm leading-6 text-[#60706c]"
+                        />
+                      ) : (
+                        <p className="mt-2 text-sm leading-6 text-[#60706c]">
+                          Speak with our travel planners to shape a custom itinerary across{' '}
+                          {item.name} around your pace and preferences.
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

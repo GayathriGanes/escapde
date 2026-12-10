@@ -12,6 +12,7 @@ import {
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
 import { requireSuperAdmin } from '../middleware/auth.js'
+import { sanitizeOptionalRichText, sanitizeRichText } from '../lib/sanitizeRichText.js'
 
 const router: IRouter = Router()
 router.use(requireSuperAdmin)
@@ -39,12 +40,12 @@ const itineraryDaySchema = z.object({
   day: z.number().int().min(1),
   title: z.string().trim().min(1, 'Day title is required.'),
   location: z.string().trim().optional().default(''),
-  description: z.string().trim().optional().default(''),
+  description: z.string().trim().max(15000).optional().default(''),
   transfer: z.string().trim().optional().nullable(),
   meals: z.array(z.string().trim()).optional().default([]),
   activities: z.array(textItemSchema).optional().default([]),
   accommodation: z.string().trim().optional().nullable(),
-  notes: z.string().trim().optional().nullable(),
+  notes: z.string().trim().max(5000).optional().nullable(),
 })
 
 const createPackageSchema = z.object({
@@ -71,7 +72,7 @@ const createPackageSchema = z.object({
       (v) => v.toUpperCase() in PackageCollection,
       { message: 'Invalid package collection.' },
     ),
-  summary: z.string().trim().max(4000).optional().default(''),
+  summary: z.string().trim().max(20000).optional().default(''),
   days: z.number().int().min(1).max(60),
   nights: z.number().int().min(0).max(60),
   startingPrice: z.number().min(0).optional().nullable(),
@@ -154,12 +155,12 @@ function normalizeItinerary(days: Array<z.infer<typeof itineraryDaySchema>> | un
       day: idx + 1,
       title: d.title.trim(),
       location: (d.location ?? '').trim(),
-      description: (d.description ?? '').trim(),
+      description: sanitizeRichText(d.description),
       transfer: d.transfer?.trim() || null,
       meals: (d.meals ?? []).filter(Boolean),
       activities: normalizeTextItems(d.activities),
       accommodation: d.accommodation?.trim() || null,
-      notes: d.notes?.trim() || null,
+      notes: sanitizeOptionalRichText(d.notes),
     }))
 }
 
@@ -346,7 +347,7 @@ router.post('/', async (req, res) => {
         destinationId: input.destinationId || null,
         travelType: mapTravelType(input.travelType),
         collection: mapCollection(input.collection),
-        summary: input.summary,
+        summary: sanitizeRichText(input.summary),
         days: input.days,
         nights: input.nights,
         isEnquiryOnlyPrice: input.isEnquiryOnlyPrice,
@@ -428,7 +429,7 @@ router.patch('/:id', async (req, res) => {
     if (input.destinationId !== undefined) data.destinationId = input.destinationId || null
     if (input.travelType !== undefined) data.travelType = mapTravelType(input.travelType)
     if (input.collection !== undefined) data.collection = mapCollection(input.collection)
-    if (input.summary !== undefined) data.summary = input.summary
+    if (input.summary !== undefined) data.summary = sanitizeRichText(input.summary)
     if (input.days !== undefined) data.days = input.days
     if (input.nights !== undefined) data.nights = input.nights
     if (input.isEnquiryOnlyPrice !== undefined) {

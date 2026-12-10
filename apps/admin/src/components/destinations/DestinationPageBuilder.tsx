@@ -30,6 +30,7 @@ import {
   type DestinationSectionLayout,
   type DestinationSectionType,
 } from '../../lib/api'
+import { RichTextEditor } from '../ui/RichTextEditor'
 import { VisibilityToggle } from './VisibilityToggle'
 
 interface DestinationPageBuilderProps {
@@ -705,14 +706,14 @@ export const DestinationPageBuilder: React.FC<DestinationPageBuilderProps> = ({
                         <label className="block text-[11px] font-bold uppercase tracking-wider text-[#514A41] mb-1">
                           Section Description
                         </label>
-                        <textarea
-                          rows={2}
+                        <RichTextEditor
+                          compact
                           value={section.description}
-                          onChange={(e) =>
-                            updateSection(section.id, { description: e.target.value })
+                          onChange={(html) =>
+                            updateSection(section.id, { description: html })
                           }
                           placeholder="Introductory copy for this section (always displayed when populated)..."
-                          className="w-full rounded-xl border border-[#8E8476] bg-[#FFFDFC] p-2.5 text-xs text-[#29271F]"
+                          ariaLabel="Section description"
                         />
                       </div>
 
@@ -1034,16 +1035,16 @@ export const DestinationPageBuilder: React.FC<DestinationPageBuilderProps> = ({
                                 <label className="block text-[10px] font-bold uppercase tracking-wider text-[#514A41] mb-1">
                                   Description
                                 </label>
-                                <textarea
-                                  rows={2}
+                                <RichTextEditor
+                                  compact
                                   value={item.description}
-                                  onChange={(e) =>
+                                  onChange={(html) =>
                                     updateItem(section.id, item.id, {
-                                      description: e.target.value,
+                                      description: html,
                                     })
                                   }
                                   placeholder="Detailed description displayed publicly whenever populated..."
-                                  className="w-full rounded-xl border border-[#8E8476] bg-[#FFFDFC] p-2.5 text-xs text-[#29271F]"
+                                  ariaLabel="Content item description"
                                 />
                               </div>
                             </div>

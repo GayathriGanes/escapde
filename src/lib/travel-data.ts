@@ -188,9 +188,16 @@ export async function getPackage(slug: string): Promise<PublicPackage | null> {
   }
 }
 
-export async function getSiteSettings(): Promise<SiteSetting> {
+export interface PublicSiteSetting extends SiteSetting {
+  logoUrl?: string | null
+  updatedAt?: string | null
+}
+
+export async function getSiteSettings(): Promise<PublicSiteSetting> {
   try {
-    const data = await fetchBackendJson<{ settings: SiteSetting | null }>('/api/public/site-settings')
+    const data = await fetchBackendJson<{ settings: PublicSiteSetting | null }>(
+      '/api/public/site-settings',
+    )
     return data.settings ?? DEFAULT_SITE_SETTINGS
   } catch (err) {
     if (isNextDynamicUsageError(err)) throw err

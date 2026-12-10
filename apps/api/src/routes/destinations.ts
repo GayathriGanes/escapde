@@ -11,6 +11,11 @@ import {
   parseGalleryIds,
   serializeDestination,
 } from '../lib/serializers.js'
+import {
+  sanitizeOptionalRichText,
+  sanitizeRichText,
+  stripHtmlToPlainText,
+} from '../lib/sanitizeRichText.js'
 
 const router: IRouter = Router()
 router.use(requireSuperAdmin)
@@ -48,7 +53,7 @@ const sectionItemFieldVisibilitySchema = z
 const pageSectionItemSchema = z.object({
   id: z.string().min(1).optional(),
   title: z.string().trim().max(200).optional().default(''),
-  description: z.string().trim().max(3000).optional().default(''),
+  description: z.string().trim().max(15000).optional().default(''),
   imageId: z.string().trim().optional().nullable(),
   location: z.string().trim().max(250).optional().default(''),
   websiteUrl: z.string().trim().max(500).optional().default(''),
@@ -76,7 +81,7 @@ const pageSectionSchema = z.object({
   title: z.string().trim().min(1, 'Section title is required.').max(200),
   subtitle: z.string().trim().max(400).optional().default(''),
   showSubtitle: z.boolean().optional().default(true),
-  description: z.string().trim().max(4000).optional().default(''),
+  description: z.string().trim().max(15000).optional().default(''),
   imageId: z.string().trim().optional().nullable(),
   layout: z.enum(['grid', 'cards', 'list', 'editorial', 'timeline']).optional().default('grid'),
   visible: z.boolean().optional().default(true),
@@ -94,7 +99,7 @@ const createDestinationSchema = z.object({
   countryOrRegion: z.string().trim().min(2, 'Country is required.').max(120),
   type: z.string().trim().min(1, 'Destination type is required.'),
   shortDescription: z.string().trim().max(500).optional().nullable(),
-  introduction: z.string().trim().max(5000).optional().nullable(),
+  introduction: z.string().trim().max(20000).optional().nullable(),
   heroImageId: z.string().trim().optional().nullable(),
   gallery: z.array(galleryItemSchema).optional().default([]),
   bestTime: z.string().trim().max(1000).optional().nullable(),
@@ -144,7 +149,7 @@ function normalizePageSectionsInput(
     title: sec.title.trim(),
     subtitle: (sec.subtitle ?? '').trim(),
     showSubtitle: sec.showSubtitle !== false,
-    description: (sec.description ?? '').trim(),
+    description: sanitizeRichText(sec.description),
     imageId: sec.imageId?.trim() || null,
     layout: sec.layout ?? 'grid',
     visible: sec.visible !== false,
@@ -152,7 +157,7 @@ function normalizePageSectionsInput(
     items: (sec.items ?? []).map((it) => ({
       id: it.id || crypto.randomBytes(6).toString('hex'),
       title: (it.title ?? '').trim(),
-      description: (it.description ?? '').trim(),
+      description: sanitizeRichText(it.description),
       imageId: it.imageId?.trim() || null,
       location: (it.location ?? '').trim(),
       websiteUrl: (it.websiteUrl ?? '').trim(),
@@ -408,10 +413,13 @@ router.post('/', async (req, res) => {
           ? 'Domestic India'
           : input.countryOrRegion
 
-    const descriptionText = input.introduction?.trim() || input.shortDescription?.trim() || ''
+    const sanitizedIntro = sanitizeOptionalRichText(input.introduction)
+    const cleanShortDesc = input.shortDescription?.trim() || ''
+    const descriptionText = sanitizedIntro || cleanShortDesc || ''
+    const plainIntroText = descriptionText ? stripHtmlToPlainText(descriptionText) : ''
     const summaryText =
-      input.shortDescription?.trim() ||
-      (descriptionText.length > 180 ? `${descriptionText.slice(0, 177)}...` : descriptionText)
+      cleanShortDesc ||
+      (plainIntroText.length > 180 ? `${plainIntroText.slice(0, 177)}...` : plainIntroText)
 
     const adminId = req.adminUser!.id
 
@@ -592,13 +600,14 @@ router.patch('/:id', async (req, res) => {
       if (input.type !== undefined) data.type = mappedType
 
       if (input.introduction !== undefined) {
-        data.introduction = input.introduction?.trim() || null
+        data.introduction = sanitizeOptionalRichText(input.introduction)
       }
       if (input.shortDescription !== undefined) {
         data.shortDescription = input.shortDescription?.trim() || null
       } else if (input.introduction !== undefined && !existing.shortDescription) {
-        const intro = input.introduction?.trim() || ''
-        data.shortDescription = intro.length > 180 ? `${intro.slice(0, 177)}...` : intro || null
+        const plainIntro = stripHtmlToPlainText(sanitizeRichText(input.introduction))
+        data.shortDescription =
+          plainIntro.length > 180 ? `${plainIntro.slice(0, 177)}...` : plainIntro || null
       }
 
       if (input.bestTime !== undefined) data.bestTime = input.bestTime?.trim() || null

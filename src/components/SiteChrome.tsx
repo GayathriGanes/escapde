@@ -3,7 +3,59 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import type { SiteSetting } from '@/payload-types'
+import type { PublicSiteSetting } from '@/lib/travel-data'
 import { CloseIcon, MenuIcon } from './icons'
+
+function resolveCustomLogoSrc(settings?: SiteSetting | PublicSiteSetting): string | null {
+  const raw = (settings as PublicSiteSetting | undefined)?.logoUrl?.trim()
+  if (!raw) return null
+
+  const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '')
+  const resolved = raw.startsWith('/') && apiOrigin ? `${apiOrigin}${raw}` : raw
+
+  const updatedAt = (settings as PublicSiteSetting | undefined)?.updatedAt
+  if (!updatedAt) return resolved
+  const ts = Date.parse(updatedAt)
+  if (Number.isNaN(ts)) return resolved
+  const sep = resolved.includes('?') ? '&' : '?'
+  return `${resolved}${sep}v=${ts}`
+}
+
+function BrandLogoMark({
+  logoSrc,
+  brandName,
+  variant = 'header',
+}: {
+  logoSrc: string | null
+  brandName?: string
+  variant?: 'header' | 'footer'
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const showCustom = Boolean(logoSrc) && failedSrc !== logoSrc
+  const altText = `${brandName || 'Escapde Travels'} Logo`
+
+  if (showCustom && logoSrc) {
+    return (
+      <img
+        key={logoSrc}
+        src={logoSrc}
+        alt={altText}
+        onError={() => setFailedSrc(logoSrc)}
+        className={
+          variant === 'header'
+            ? 'h-10 w-auto max-w-[140px] object-contain shrink-0'
+            : 'h-11 w-auto max-w-[160px] object-contain shrink-0'
+        }
+      />
+    )
+  }
+
+  return (
+    <div className="size-10 overflow-hidden rounded-xl border border-[#d8c9a7]/30 shadow-xs shrink-0">
+      <img src="/logo.jpg" alt={altText} className="size-full object-cover" />
+    </div>
+  )
+}
 
 const links = [
   ['Home', '/'],
@@ -14,15 +66,14 @@ const links = [
   ['Travel Partners', '/travel-partners'],
 ]
 
-export function Header() {
+export function Header({ settings }: { settings?: SiteSetting | PublicSiteSetting }) {
   const [open, setOpen] = useState(false)
+  const customLogoSrc = resolveCustomLogoSrc(settings)
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[#123a36]/95 text-white backdrop-blur-xl">
       <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 lg:px-10">
         <Link href="/" className="group flex items-center gap-3 leading-none" aria-label="Escapde Travels home">
-          <div className="size-10 overflow-hidden rounded-xl border border-[#d8c9a7]/30 shadow-xs shrink-0">
-            <img src="/logo.jpg" alt="Escapde Travels Logo" className="size-full object-cover" />
-          </div>
+          <BrandLogoMark logoSrc={customLogoSrc} brandName={settings?.brandName} variant="header" />
           <div>
             <span className="font-display block text-2xl tracking-tight">Escapde</span>
             <span className="block text-[9px] font-semibold uppercase tracking-[.32em] text-[#d8c9a7]">
@@ -85,16 +136,15 @@ export function Header() {
   )
 }
 
-export function Footer({ settings }: { settings: SiteSetting }) {
+export function Footer({ settings }: { settings: SiteSetting | PublicSiteSetting }) {
   const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '')}`
+  const customLogoSrc = resolveCustomLogoSrc(settings)
   return (
     <footer className="bg-[#0c2e2b] text-white">
       <div className="mx-auto grid max-w-[1440px] gap-12 px-5 py-16 md:grid-cols-2 lg:grid-cols-4 lg:px-10">
         <div>
           <div className="flex items-center gap-3">
-            <div className="size-10 overflow-hidden rounded-xl border border-[#d8c9a7]/30 shadow-xs shrink-0">
-              <img src="/logo.jpg" alt="Escapde Travels Logo" className="size-full object-cover" />
-            </div>
+            <BrandLogoMark logoSrc={customLogoSrc} brandName={settings.brandName} variant="footer" />
             <p className="font-display text-3xl">Escapde</p>
           </div>
           <p className="mt-2 text-xs uppercase tracking-[.2em] text-[#d8c9a7]">

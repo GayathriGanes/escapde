@@ -15,6 +15,13 @@ const ENQUIRY_TYPE_LABELS: Record<EnquiryType, 'general' | 'package' | 'custom-t
   PARTNERSHIP: 'partnership',
 }
 
+const ENQUIRY_SOURCE_LABELS: Record<EnquiryType, string> = {
+  GENERAL: 'Contact Form',
+  PACKAGE: 'Package Enquiry',
+  CUSTOM_TRIP: 'Plan Your Trip',
+  PARTNERSHIP: 'Travel Partner',
+}
+
 const ENQUIRY_TYPE_BY_QUERY: Record<string, EnquiryType> = {
   general: EnquiryType.GENERAL,
   package: EnquiryType.PACKAGE,
@@ -59,6 +66,7 @@ function serializeEnquiry(enq: {
   return {
     id: enq.id,
     type: ENQUIRY_TYPE_LABELS[enq.type],
+    sourceLabel: ENQUIRY_SOURCE_LABELS[enq.type],
     name: enq.name,
     email: enq.email,
     phone: enq.phone,
@@ -109,6 +117,7 @@ router.get('/', async (req, res) => {
         { name: { contains: search, mode: 'insensitive' } },
         { email: { contains: search, mode: 'insensitive' } },
         { phone: { contains: search, mode: 'insensitive' } },
+        { whatsapp: { contains: search, mode: 'insensitive' } },
         { packageName: { contains: search, mode: 'insensitive' } },
         { packageIdentifier: { contains: search, mode: 'insensitive' } },
         { destination: { contains: search, mode: 'insensitive' } },

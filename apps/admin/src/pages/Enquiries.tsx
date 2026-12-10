@@ -38,6 +38,100 @@ const ALL_STATUSES: EnquiryStatus[] = [
   'LOST',
 ]
 
+const SOURCE_BADGE_MAP: Record<string, { label: string; className: string }> = {
+  'custom-trip': {
+    label: 'Plan Your Trip',
+    className: 'border-[#B8D5D6] bg-[#EDF5F4] text-[#1E4B4E]',
+  },
+  package: {
+    label: 'Package Enquiry',
+    className: 'border-[#E8CDA9] bg-[#FBF6EF] text-[#915C27]',
+  },
+  general: {
+    label: 'Contact Form',
+    className: 'border-[#DDD6CB] bg-[#FAF8F4] text-[#514A41]',
+  },
+  partnership: {
+    label: 'Travel Partner',
+    className: 'border-[#D4DFB1] bg-[#F6F8EF] text-[#505C28]',
+  },
+}
+
+const STAY_LABELS: Record<string, string> = {
+  smart: 'Smart & Affordable',
+  comfort: 'Comfort & Convenience',
+  premium: 'Premium Experiences',
+  'no-preference': 'No preference',
+}
+
+const BUDGET_BASIS_LABELS: Record<string, string> = {
+  'per-person': 'Per person',
+  'total-trip': 'Total trip',
+}
+
+const MAPPED_TRIP_DETAIL_KEYS = new Set([
+  '_submissionToken',
+  'destination',
+  'travelType',
+  'flexibleDestination',
+  'departureDate',
+  'returnDate',
+  'days',
+  'flexibleDates',
+  'adults',
+  'children',
+  'childrenAges',
+  'rooms',
+  'budget',
+  'currency',
+  'budgetBasis',
+  'budgetFlexible',
+  'accommodation',
+  'experiences',
+  'name',
+  'email',
+  'phone',
+  'whatsapp',
+  'requirements',
+])
+
+function getSourceMeta(enq: ApiEnquiry) {
+  const mapped = SOURCE_BADGE_MAP[enq.type]
+  return {
+    label: enq.sourceLabel || mapped?.label || enq.type,
+    className: mapped?.className || 'border-[#DDD6CB] bg-[#FAF8F4] text-[#514A41]',
+  }
+}
+
+function readTripString(details: Record<string, unknown> | null, key: string): string {
+  if (!details) return ''
+  const val = details[key]
+  if (val === undefined || val === null) return ''
+  return String(val).trim()
+}
+
+function readTripFlag(details: Record<string, unknown> | null, key: string): boolean {
+  if (!details) return false
+  return details[key] === true || details[key] === 'true'
+}
+
+function extractSelectedExperiences(details: Record<string, unknown> | null): string[] {
+  if (!details) return []
+  const items: string[] = []
+  if (Array.isArray(details.experiences)) {
+    for (const item of details.experiences) {
+      if (typeof item === 'string' && item.trim()) items.push(item.trim())
+    }
+  }
+  for (const [key, val] of Object.entries(details)) {
+    if (key.startsWith('experience_') && (val === true || val === 'true')) {
+      const label = key.slice('experience_'.length).trim()
+      if (label) items.push(label)
+    }
+  }
+  return Array.from(new Set(items))
+}
+
 export const Enquiries: React.FC = () => {
   const [enquiries, setEnquiries] = useState<ApiEnquiry[]>([])
   const [total, setTotal] = useState(0)
@@ -195,7 +289,7 @@ export const Enquiries: React.FC = () => {
         </div>
 
         <select
-          aria-label="Filter by enquiry type"
+          aria-label="Filter by enquiry source"
           value={typeFilter}
           onChange={(e) => {
             setTypeFilter(e.target.value)
@@ -203,11 +297,11 @@ export const Enquiries: React.FC = () => {
           }}
           className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3 py-2 text-xs font-semibold text-[#514A41]"
         >
-          <option value="all">All Types</option>
-          <option value="general">General</option>
-          <option value="package">Package</option>
-          <option value="custom-trip">Custom Trip</option>
-          <option value="partnership">Partnership</option>
+          <option value="all">All Sources</option>
+          <option value="custom-trip">Plan Your Trip</option>
+          <option value="package">Package Enquiry</option>
+          <option value="general">Contact Form</option>
+          <option value="partnership">Travel Partner</option>
         </select>
 
         <div className="flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-1 self-start lg:self-auto overflow-x-auto max-w-full">
@@ -270,12 +364,20 @@ export const Enquiries: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                enquiries.map((enq) => (
+                enquiries.map((enq) => {
+                  const sourceMeta = getSourceMeta(enq)
+                  const guestParts = [
+                    enq.adults != null ? `${enq.adults} Adults` : null,
+                    enq.children != null && enq.children > 0 ? `${enq.children} Children` : null,
+                  ].filter(Boolean)
+                  return (
                   <tr key={enq.id} className="hover:bg-[#FAF8F4] transition-colors">
                     <td className="py-3 px-4">
                       <p className="font-bold text-[#29271F]">{enq.name}</p>
-                      <span className="text-[10px] text-[#746B60] uppercase font-medium">
-                        {enq.type}
+                      <span
+                        className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold ${sourceMeta.className}`}
+                      >
+                        {sourceMeta.label}
                       </span>
                     </td>
                     <td className="py-3 px-4">
@@ -296,9 +398,7 @@ export const Enquiries: React.FC = () => {
                       {enq.preferredDate || 'Flexible'}
                     </td>
                     <td className="py-3 px-4 text-[#514A41]">
-                      {enq.adults != null
-                        ? `${enq.adults} Adults${enq.children ? ` + ${enq.children} Ch` : ''}`
-                        : '—'}
+                      {guestParts.length > 0 ? guestParts.join(' + ') : '—'}
                     </td>
                     <td className="py-3 px-4">
                       <StatusBadge status={enq.status} />
@@ -313,7 +413,8 @@ export const Enquiries: React.FC = () => {
                       </button>
                     </td>
                   </tr>
-                ))
+                  )
+                })
               )}
             </tbody>
           </table>
@@ -354,7 +455,40 @@ export const Enquiries: React.FC = () => {
       </div>
 
       {/* Enquiry Detail Modal */}
-      {selectedEnquiry && (
+      {selectedEnquiry && (() => {
+        const sourceMeta = getSourceMeta(selectedEnquiry)
+        const details = selectedEnquiry.tripDetails
+        const selectedExperiences = extractSelectedExperiences(details)
+        const travelType = readTripString(details, 'travelType')
+        const flexibleDestination = readTripFlag(details, 'flexibleDestination')
+        const departureDate = readTripString(details, 'departureDate')
+        const returnDate = readTripString(details, 'returnDate')
+        const days = readTripString(details, 'days')
+        const flexibleDates = readTripFlag(details, 'flexibleDates')
+        const adultsValue = selectedEnquiry.adults ?? (readTripString(details, 'adults') || null)
+        const childrenValue = selectedEnquiry.children ?? (readTripString(details, 'children') || null)
+        const childrenAges = readTripString(details, 'childrenAges')
+        const rooms = readTripString(details, 'rooms')
+        const budget = readTripString(details, 'budget')
+        const currency = readTripString(details, 'currency') || 'INR'
+        const budgetBasis = readTripString(details, 'budgetBasis')
+        const budgetFlexible = readTripFlag(details, 'budgetFlexible')
+        const accommodation = readTripString(details, 'accommodation')
+        const requirementText =
+          selectedEnquiry.message || readTripString(details, 'requirements')
+
+        const extraDetails = details
+          ? Object.entries(details).filter(
+              ([key, val]) =>
+                !MAPPED_TRIP_DETAIL_KEYS.has(key) &&
+                !key.startsWith('experience_') &&
+                val !== undefined &&
+                val !== null &&
+                String(val).trim() !== '',
+            )
+          : []
+
+        return (
         <Modal
           isOpen={!!selectedEnquiry}
           onClose={() => setSelectedEnquiry(null)}
@@ -362,41 +496,250 @@ export const Enquiries: React.FC = () => {
           subtitle={`Submitted ${new Date(selectedEnquiry.createdAt).toLocaleString()}`}
           maxWidth="3xl"
         >
-          <div className="space-y-5 text-xs text-[#29271F]">
-            {/* Quick Contact & Trip Details */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-3.5">
-              <div>
-                <span className="text-[10px] text-[#746B60] uppercase font-semibold">Phone</span>
-                <p className="font-semibold text-[#29271F] mt-0.5">{selectedEnquiry.phone}</p>
-              </div>
-              <div>
-                <span className="text-[10px] text-[#746B60] uppercase font-semibold">Email</span>
-                <p className="font-semibold text-[#29271F] mt-0.5 truncate">
-                  {selectedEnquiry.email}
-                </p>
-              </div>
-              <div>
-                <span className="text-[10px] text-[#746B60] uppercase font-semibold">
-                  Travel Date
+          <div className="space-y-4 text-xs text-[#29271F]">
+            {/* Source & Customer Association Header */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] px-3.5 py-2.5">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#746B60]">
+                  Source
                 </span>
-                <p className="font-semibold text-[#915C27] mt-0.5">
-                  {selectedEnquiry.preferredDate || 'Flexible'}
-                </p>
-              </div>
-              <div>
-                <span className="text-[10px] text-[#746B60] uppercase font-semibold">
-                  Assigned Admin
+                <span
+                  className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${sourceMeta.className}`}
+                >
+                  {sourceMeta.label}
                 </span>
-                <p className="font-semibold text-[#29271F] mt-0.5">
-                  {selectedEnquiry.assignedTo}
-                </p>
+              </div>
+              {selectedEnquiry.customerId && (
+                <NavLink
+                  to="/customers"
+                  className="text-[11px] font-semibold text-[#915C27] hover:underline"
+                >
+                  Linked Customer: {selectedEnquiry.customer?.name || selectedEnquiry.name} →
+                </NavLink>
+              )}
+            </div>
+
+            {/* Traveller & Contact Information */}
+            <div className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-3.5 space-y-2.5">
+              <h4 className="text-[10px] font-bold uppercase tracking-wider text-[#746B60]">
+                Traveller &amp; Contact Information
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span className="text-[10px] text-[#746B60] uppercase font-semibold">Full Name</span>
+                  <p className="font-semibold text-[#29271F] mt-0.5">{selectedEnquiry.name}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#746B60] uppercase font-semibold">Phone</span>
+                  <p className="font-semibold text-[#29271F] mt-0.5">{selectedEnquiry.phone}</p>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#746B60] uppercase font-semibold">Email</span>
+                  <p className="font-semibold text-[#29271F] mt-0.5 break-words">
+                    {selectedEnquiry.email}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[10px] text-[#746B60] uppercase font-semibold">
+                    {selectedEnquiry.whatsapp ? 'WhatsApp' : 'Assigned Admin'}
+                  </span>
+                  <p className="font-semibold text-[#29271F] mt-0.5">
+                    {selectedEnquiry.whatsapp || selectedEnquiry.assignedTo}
+                  </p>
+                </div>
               </div>
             </div>
 
-            {(selectedEnquiry.packageName ||
-              selectedEnquiry.destination ||
-              selectedEnquiry.companyName ||
-              selectedEnquiry.subject) && (
+            {/* Structured Plan Your Trip Sections */}
+            {selectedEnquiry.type === 'custom-trip' && (
+              <div className="space-y-3">
+                {/* Destination Preferences & Travel Dates */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3.5 space-y-2">
+                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-[#746B60]">
+                      Destination Preferences
+                    </h4>
+                    <div className="space-y-1.5">
+                      <div>
+                        <span className="text-[10px] text-[#746B60]">Destination</span>
+                        <p className="font-semibold text-[#915C27]">
+                          {readTripString(details, 'destination') ||
+                            selectedEnquiry.destination ||
+                            'Not specified'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-0.5">
+                        {travelType && (
+                          <span className="rounded bg-[#FAF8F4] border border-[#DDD6CB] px-2 py-0.5 text-[11px] font-semibold capitalize">
+                            {travelType}
+                          </span>
+                        )}
+                        {flexibleDestination && (
+                          <span className="rounded bg-[#EAF0D8] border border-[#D4DFB1] px-2 py-0.5 text-[11px] font-semibold text-[#3C451F]">
+                            Flexible — Inspire Me
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3.5 space-y-2">
+                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-[#746B60]">
+                      Travel Dates
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-[10px] text-[#746B60]">Departure</span>
+                        <p className="font-semibold text-[#29271F]">
+                          {departureDate || selectedEnquiry.preferredDate || 'Flexible'}
+                        </p>
+                      </div>
+                      {returnDate && (
+                        <div>
+                          <span className="text-[10px] text-[#746B60]">Return</span>
+                          <p className="font-semibold text-[#29271F]">{returnDate}</p>
+                        </div>
+                      )}
+                      {days && (
+                        <div>
+                          <span className="text-[10px] text-[#746B60]">Duration</span>
+                          <p className="font-semibold text-[#29271F]">{days} Days</p>
+                        </div>
+                      )}
+                    </div>
+                    {flexibleDates && (
+                      <span className="inline-block rounded bg-[#EAF0D8] border border-[#D4DFB1] px-2 py-0.5 text-[11px] font-semibold text-[#3C451F]">
+                        Dates are flexible
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Travellers & Group Details + Budget */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3.5 space-y-2">
+                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-[#746B60]">
+                      Travellers &amp; Group Details
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <span className="text-[10px] text-[#746B60]">Adults</span>
+                        <p className="font-semibold text-[#29271F]">
+                          {adultsValue !== null ? adultsValue : '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#746B60]">Children</span>
+                        <p className="font-semibold text-[#29271F]">
+                          {childrenValue !== null ? childrenValue : '0'}
+                        </p>
+                      </div>
+                      {childrenAges && (
+                        <div>
+                          <span className="text-[10px] text-[#746B60]">Children&apos;s Ages</span>
+                          <p className="font-semibold text-[#29271F]">{childrenAges}</p>
+                        </div>
+                      )}
+                      {rooms && (
+                        <div>
+                          <span className="text-[10px] text-[#746B60]">Rooms</span>
+                          <p className="font-semibold text-[#29271F]">{rooms}</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3.5 space-y-2">
+                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-[#746B60]">
+                      Budget
+                    </h4>
+                    <div className="space-y-1.5">
+                      <div>
+                        <span className="text-[10px] text-[#746B60]">Estimated Budget</span>
+                        <p className="font-semibold text-[#915C27]">
+                          {budget
+                            ? `${currency} ${Number(budget).toLocaleString('en-IN')}`
+                            : 'Not specified'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {budgetBasis && (
+                          <span className="rounded bg-[#FAF8F4] border border-[#DDD6CB] px-2 py-0.5 text-[11px] font-semibold">
+                            {BUDGET_BASIS_LABELS[budgetBasis] || budgetBasis}
+                          </span>
+                        )}
+                        {budgetFlexible && (
+                          <span className="rounded bg-[#EAF0D8] border border-[#D4DFB1] px-2 py-0.5 text-[11px] font-semibold text-[#3C451F]">
+                            Budget is flexible
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Accommodation & Travel Preferences */}
+                {(accommodation || selectedExperiences.length > 0) && (
+                  <div className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3.5 space-y-2.5">
+                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-[#746B60]">
+                      Accommodation &amp; Travel Preferences
+                    </h4>
+                    {accommodation && (
+                      <div>
+                        <span className="text-[10px] text-[#746B60]">Preferred Stay Style</span>
+                        <p className="font-semibold text-[#29271F] mt-0.5">
+                          {STAY_LABELS[accommodation] || accommodation}
+                        </p>
+                      </div>
+                    )}
+                    {selectedExperiences.length > 0 && (
+                      <div>
+                        <span className="text-[10px] text-[#746B60]">Selected Experiences</span>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {selectedExperiences.map((exp) => (
+                            <span
+                              key={exp}
+                              className="rounded-lg border border-[#E8CDA9] bg-[#FBF6EF] px-2.5 py-0.5 text-[11px] font-semibold text-[#915C27]"
+                            >
+                              {exp}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {extraDetails.length > 0 && (
+                  <div className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-3.5 space-y-2">
+                    <h4 className="text-[10px] font-bold uppercase tracking-wider text-[#746B60]">
+                      Other Submitted Preferences
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {extraDetails.map(([key, val]) => (
+                        <div key={key}>
+                          <span className="text-[10px] text-[#746B60] uppercase font-semibold">
+                            {key.replace(/([A-Z])/g, ' $1')}
+                          </span>
+                          <p className="font-semibold text-[#29271F] mt-0.5 break-words">
+                            {typeof val === 'object' ? JSON.stringify(val) : String(val)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Non-Custom Trip Summary (Contact Form / Package / Partner) */}
+            {selectedEnquiry.type !== 'custom-trip' &&
+              (selectedEnquiry.packageName ||
+                selectedEnquiry.destination ||
+                selectedEnquiry.companyName ||
+                selectedEnquiry.subject ||
+                selectedEnquiry.preferredDate ||
+                selectedEnquiry.adults != null) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3.5">
                 {(selectedEnquiry.packageName || selectedEnquiry.destination) && (
                   <div>
@@ -408,6 +751,27 @@ export const Enquiries: React.FC = () => {
                       {selectedEnquiry.packageIdentifier
                         ? ` (${selectedEnquiry.packageIdentifier})`
                         : ''}
+                    </p>
+                  </div>
+                )}
+                {selectedEnquiry.preferredDate && (
+                  <div>
+                    <span className="text-[10px] text-[#746B60] uppercase font-semibold">
+                      Preferred Date
+                    </span>
+                    <p className="font-semibold text-[#29271F] mt-0.5">
+                      {selectedEnquiry.preferredDate}
+                    </p>
+                  </div>
+                )}
+                {selectedEnquiry.adults != null && (
+                  <div>
+                    <span className="text-[10px] text-[#746B60] uppercase font-semibold">
+                      Travellers
+                    </span>
+                    <p className="font-semibold text-[#29271F] mt-0.5">
+                      {selectedEnquiry.adults} Adults
+                      {selectedEnquiry.children ? ` + ${selectedEnquiry.children} Children` : ''}
                     </p>
                   </div>
                 )}
@@ -445,38 +809,17 @@ export const Enquiries: React.FC = () => {
               </div>
             )}
 
-            {/* Inbound Requirement Message */}
-            {selectedEnquiry.message && (
+            {/* Additional Requirements / Message */}
+            {requirementText && (
               <div>
                 <h4 className="text-xs font-bold text-[#29271F] uppercase tracking-wider mb-1.5">
-                  Client Requirements Message
+                  {selectedEnquiry.type === 'custom-trip'
+                    ? 'Additional Requirements'
+                    : 'Client Requirements Message'}
                 </h4>
                 <p className="text-[#514A41] leading-relaxed bg-[#FAF8F4] p-4 rounded-xl border border-[#DDD6CB] text-sm">
-                  &ldquo;{selectedEnquiry.message}&rdquo;
+                  &ldquo;{requirementText}&rdquo;
                 </p>
-              </div>
-            )}
-
-            {/* Trip Planner JSON Summary */}
-            {selectedEnquiry.tripDetails && Object.keys(selectedEnquiry.tripDetails).length > 0 && (
-              <div>
-                <h4 className="text-xs font-bold text-[#29271F] uppercase tracking-wider mb-1.5">
-                  Custom Trip Planner Preferences
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-3.5">
-                  {Object.entries(selectedEnquiry.tripDetails)
-                    .filter(([, val]) => val !== undefined && val !== null && String(val).trim() !== '')
-                    .map(([key, val]) => (
-                      <div key={key}>
-                        <span className="text-[10px] text-[#746B60] uppercase font-semibold">
-                          {key.replace(/([A-Z])/g, ' $1')}
-                        </span>
-                        <p className="font-semibold text-[#29271F] mt-0.5 break-words">
-                          {typeof val === 'object' ? JSON.stringify(val) : String(val)}
-                        </p>
-                      </div>
-                    ))}
-                </div>
               </div>
             )}
 
@@ -527,7 +870,8 @@ export const Enquiries: React.FC = () => {
             </div>
           </div>
         </Modal>
-      )}
+        )
+      })()}
     </div>
   )
 }
