@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { AdminStatsProvider } from '../../context/AdminStatsContext';
 import { authApi } from '../../lib/api';
 
 export const AdminLayout: React.FC = () => {
@@ -49,19 +50,21 @@ export const AdminLayout: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#FAF8F4] text-[#29271F]">
-      {/* Sidebar (Deep Botanical Olive #292F17) */}
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+    <AdminStatsProvider>
+      <div className="flex h-screen overflow-hidden bg-[#FAF8F4] text-[#29271F]">
+        {/* Sidebar (Deep Botanical Olive #292F17) */}
+        <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* Main Column */}
-      <div className="flex flex-1 flex-col overflow-hidden bg-[#FAF8F4]">
-        <Header onMenuClick={() => setSidebarOpen(true)} />
+        {/* Main Column */}
+        <div className="flex flex-1 flex-col overflow-hidden bg-[#FAF8F4]">
+          <Header onMenuClick={() => setSidebarOpen(true)} />
 
-        {/* Scrollable Content View */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#FAF8F4]">
-          <Outlet />
-        </main>
+          {/* Scrollable Content View */}
+          <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#FAF8F4]">
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </AdminStatsProvider>
   );
 };

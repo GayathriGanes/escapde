@@ -1,6 +1,6 @@
 import React from 'react'
 import { ExternalLink, EyeOff, Globe } from 'lucide-react'
-import type { ApiPackage } from '../../lib/api'
+import type { ApiPackage, ApiPackageSection } from '../../lib/api'
 import { StatusBadge } from '../ui/Badge'
 import { Modal } from '../ui/Modal'
 import { RichTextContent } from '../ui/RichTextContent'
@@ -11,6 +11,66 @@ interface PackagePreviewModalProps {
   pkg: ApiPackage | null
   onClose: () => void
   onEdit?: (pkg: ApiPackage) => void
+}
+
+function getPreviewSections(pkg: ApiPackage): ApiPackageSection[] {
+  const sections: ApiPackageSection[] = pkg.packageSections?.length
+    ? [...pkg.packageSections].sort((a, b) => a.order - b.order)
+    : [
+        {
+          id: 'predef-highlights',
+          sectionType: 'highlights',
+          kind: 'predefined',
+          title: 'Trip Highlights',
+          visible: true,
+          order: 1,
+          points: pkg.highlights,
+        },
+        {
+          id: 'predef-inclusions',
+          sectionType: 'inclusions',
+          kind: 'predefined',
+          title: 'Inclusions',
+          visible: true,
+          order: 2,
+          points: pkg.inclusions,
+        },
+        {
+          id: 'predef-exclusions',
+          sectionType: 'exclusions',
+          kind: 'predefined',
+          title: 'Exclusions',
+          visible: true,
+          order: 3,
+          points: pkg.exclusions,
+        },
+        {
+          id: 'predef-notes',
+          sectionType: 'notes',
+          kind: 'predefined',
+          title: 'Important Notes',
+          visible: true,
+          order: 4,
+          points: pkg.importantNotes,
+        },
+        {
+          id: 'predef-accommodation',
+          sectionType: 'accommodation',
+          kind: 'predefined',
+          title: 'Accommodation & Stays',
+          visible: true,
+          order: 5,
+          points: [],
+        },
+      ]
+
+  return sections.filter((sec) => {
+    if (!sec.visible) return false
+    if (sec.sectionType === 'accommodation') return pkg.accommodation.length > 0
+    if (sec.sectionType === 'notes') return true
+    if (sec.sectionType === 'custom') return sec.title.trim().length > 0 && sec.points.length > 0
+    return sec.points.length > 0
+  })
 }
 
 export const PackagePreviewModal: React.FC<PackagePreviewModalProps> = ({
@@ -124,7 +184,7 @@ export const PackagePreviewModal: React.FC<PackagePreviewModalProps> = ({
           </div>
         </div>
 
-        {/* Summary & Highlights */}
+        {/* Summary & Dynamic Package Sections */}
         <div className="space-y-4">
           {!isRichTextEmpty(pkg.summary) && (
             <RichTextContent
@@ -132,18 +192,95 @@ export const PackagePreviewModal: React.FC<PackagePreviewModalProps> = ({
               className="text-sm leading-relaxed text-[#5e6d69] rounded-2xl border border-[#E8E2D8] bg-[#FAF8F4] p-4"
             />
           )}
-          {pkg.highlights.length > 0 && (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {pkg.highlights.map((h) => (
-                <div
-                  key={h.id}
-                  className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3 text-xs font-semibold text-[#153b36]"
-                >
-                  ★ {h.text}
+
+          {getPreviewSections(pkg).map((sec) => {
+            if (sec.sectionType === 'highlights') {
+              return (
+                <div key={sec.id} className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#514A41]">
+                    {sec.title}
+                  </h4>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {sec.points.map((h) => (
+                      <div
+                        key={h.id}
+                        className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3 text-xs font-semibold text-[#153b36]"
+                      >
+                        ★ {h.text}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              ))}
-            </div>
-          )}
+              )
+            }
+
+            if (sec.sectionType === 'accommodation') {
+              return (
+                <div key={sec.id} className="rounded-2xl border border-[#DDD6CB] bg-[#FAF8F4] p-4 space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#514A41]">
+                    {sec.title}
+                  </h4>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {pkg.accommodation.map((stay) => (
+                      <div
+                        key={stay.id}
+                        className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-3 text-xs"
+                      >
+                        <p className="font-bold text-[#153b36]">{stay.name}</p>
+                        <p className="text-[#746B60] mt-0.5">
+                          {stay.category} · {stay.nights} nights · {stay.room}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            }
+
+            if (sec.sectionType === 'notes') {
+              return (
+                <div
+                  key={sec.id}
+                  className="rounded-2xl border border-[#E8CDA9] bg-[#FBF6EF] p-4 space-y-1.5 text-xs"
+                >
+                  <h4 className="font-bold text-[#915C27]">{sec.title}</h4>
+                  {sec.points.map((pt) => (
+                    <p key={pt.id} className="text-[#514A41]">
+                      — {pt.text}
+                    </p>
+                  ))}
+                </div>
+              )
+            }
+
+            return (
+              <div
+                key={sec.id}
+                className="rounded-2xl border border-[#DDD6CB] bg-[#FFFDFC] p-4 space-y-2 text-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-[#153b36] uppercase tracking-wider">{sec.title}</h4>
+                  {sec.sectionType === 'custom' && (
+                    <span className="rounded bg-[#F6F8EF] border border-[#D4DFB1] px-2 py-0.5 text-[10px] font-semibold text-[#505C28]">
+                      Custom Section
+                    </span>
+                  )}
+                </div>
+                <ul className="space-y-1 text-[#514A41]">
+                  {sec.points.map((pt) => (
+                    <li key={pt.id}>
+                      {sec.sectionType === 'inclusions'
+                        ? '✓ '
+                        : sec.sectionType === 'exclusions'
+                          ? '— '
+                          : '• '}
+                      {pt.text}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
         </div>
 
         {/* Itinerary Snapshot */}

@@ -3,7 +3,9 @@ import { EnquiryStatus, EnquiryType, Prisma, PublishingStatus } from '@prisma/cl
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
-import { serializeDestination } from '../lib/serializers.js'
+import { serializeDestination, serializePackageSections } from '../lib/serializers.js'
+import { serializePublicSocialLinks } from '../lib/socialLinks.js'
+import { readAllWebsiteContent } from '../lib/websiteContent.js'
 import { loadMediaMapForDestinations } from './destinations.js'
 
 const router: IRouter = Router()
@@ -242,9 +244,10 @@ const publicDestinationInclude = {
       isEnquiryOnlyPrice: true,
       priceBasis: true,
       accommodationCategory: true,
+      featured: true,
       coverImage: true,
     },
-    orderBy: { title: 'asc' as const },
+    orderBy: [{ featured: 'desc' as const }, { title: 'asc' as const }],
   },
   _count: {
     select: { packages: true },
@@ -322,6 +325,52 @@ router.get('/destinations/:slug', async (req, res) => {
   }
 })
 
+function serializePublicPackage(pkg: {
+  id: string
+  title: string
+  slug: string
+  identifier: string
+  travelType: { toLowerCase: () => string }
+  collection: { toLowerCase: () => string }
+  priceBasis: { toLowerCase: () => string }
+  accommodationCategory: { toLowerCase: () => string }
+  showPrice: boolean
+  startingPrice: unknown
+  highlights: unknown
+  inclusions: unknown
+  exclusions: unknown
+  importantNotes: unknown
+  accommodation: unknown
+  packageSections: unknown
+  destination?: { type: { toLowerCase: () => string } } | null
+  [key: string]: unknown
+}) {
+  const visibleSections = serializePackageSections(pkg).filter((s) => s.visible !== false)
+  const visibleTypes = new Set(visibleSections.map((s) => s.sectionType))
+
+  return {
+    ...pkg,
+    travelType: pkg.travelType.toLowerCase(),
+    collection: pkg.collection.toLowerCase(),
+    priceBasis: pkg.priceBasis.toLowerCase().replace('_', '-'),
+    accommodationCategory: pkg.accommodationCategory.toLowerCase(),
+    showPrice: pkg.showPrice,
+    startingPrice: pkg.showPrice && pkg.startingPrice ? Number(pkg.startingPrice) : null,
+    highlights: visibleTypes.has('highlights') ? pkg.highlights : [],
+    inclusions: visibleTypes.has('inclusions') ? pkg.inclusions : [],
+    exclusions: visibleTypes.has('exclusions') ? pkg.exclusions : [],
+    importantNotes: visibleTypes.has('notes') ? pkg.importantNotes : [],
+    accommodation: visibleTypes.has('accommodation') ? pkg.accommodation : [],
+    packageSections: visibleSections,
+    destination: pkg.destination
+      ? {
+          ...pkg.destination,
+          type: pkg.destination.type.toLowerCase(),
+        }
+      : null,
+  }
+}
+
 router.get('/packages', async (_req, res) => {
   try {
     const packages = await prisma.package.findMany({
@@ -332,25 +381,11 @@ router.get('/packages', async (_req, res) => {
         },
         coverImage: true,
       },
-      orderBy: { title: 'asc' },
+      orderBy: [{ featured: 'desc' }, { title: 'asc' }],
     })
 
     res.json({
-      packages: packages.map((pkg) => ({
-        ...pkg,
-        travelType: pkg.travelType.toLowerCase(),
-        collection: pkg.collection.toLowerCase(),
-        priceBasis: pkg.priceBasis.toLowerCase().replace('_', '-'),
-        accommodationCategory: pkg.accommodationCategory.toLowerCase(),
-        showPrice: pkg.showPrice,
-        startingPrice: pkg.showPrice && pkg.startingPrice ? Number(pkg.startingPrice) : null,
-        destination: pkg.destination
-          ? {
-              ...pkg.destination,
-              type: pkg.destination.type.toLowerCase(),
-            }
-          : null,
-      })),
+      packages: packages.map(serializePublicPackage),
     })
   } catch (err) {
     console.error('[Public] Packages list error:', err)
@@ -379,21 +414,7 @@ router.get('/packages/:slug', async (req, res) => {
     }
 
     res.json({
-      package: {
-        ...pkg,
-        travelType: pkg.travelType.toLowerCase(),
-        collection: pkg.collection.toLowerCase(),
-        priceBasis: pkg.priceBasis.toLowerCase().replace('_', '-'),
-        accommodationCategory: pkg.accommodationCategory.toLowerCase(),
-        showPrice: pkg.showPrice,
-        startingPrice: pkg.showPrice && pkg.startingPrice ? Number(pkg.startingPrice) : null,
-        destination: pkg.destination
-          ? {
-              ...pkg.destination,
-              type: pkg.destination.type.toLowerCase(),
-            }
-          : null,
-      },
+      package: serializePublicPackage(pkg),
     })
   } catch (err) {
     console.error('[Public] Package detail error:', err)
@@ -407,10 +428,50 @@ router.get('/site-settings', async (_req, res) => {
       where: { id: 'site-settings' },
     })
     res.setHeader('Cache-Control', 'no-store')
-    res.json({ settings })
+    if (!settings) {
+      res.json({ settings: null })
+      return
+    }
+    res.json({
+      settings: {
+        id: settings.id,
+        brandName: settings.brandName,
+        tagline: settings.tagline,
+        phone: settings.phone,
+        email: settings.email,
+        instagram: settings.instagram,
+        address: settings.address,
+        whatsapp: settings.whatsapp,
+        businessHours: settings.businessHours,
+        logoUrl: settings.logoUrl,
+        faviconUrl: settings.faviconUrl,
+        defaultSeoTitle: settings.defaultSeoTitle,
+        defaultSeoDescription: settings.defaultSeoDescription,
+        homePageDestinationLimit: settings.homePageDestinationLimit,
+        socialLinks: serializePublicSocialLinks(settings.socialLinks),
+        updatedAt: settings.updatedAt,
+      },
+    })
   } catch (err) {
     console.error('[Public] Site settings error:', err)
     res.status(500).json({ error: 'Failed to retrieve site settings.' })
+  }
+})
+
+router.get('/website-content', async (_req, res) => {
+  try {
+    const content = await readAllWebsiteContent({ initializeMissing: false })
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({
+      hero: content.hero,
+      about: content.aboutPublished,
+      testimonials: content.testimonials.filter((item) => item.published && item.visible),
+      faqs: content.faqs.filter((item) => item.published),
+      updatedAt: content.updatedAt,
+    })
+  } catch (err) {
+    console.error('[Public] Website content error:', err)
+    res.status(500).json({ error: 'Failed to retrieve website content.' })
   }
 })
 

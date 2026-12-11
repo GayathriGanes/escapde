@@ -3,7 +3,12 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { DestinationCard, PackageCard, mediaValue } from '@/components/Cards'
 import { ArrowIcon } from '@/components/icons'
-import { getDestinations, getHomepageDestinations, getPackages } from '@/lib/travel-data'
+import {
+  getDestinations,
+  getHomepageDestinations,
+  getPackages,
+  getWebsiteContent,
+} from '@/lib/travel-data'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,15 +37,19 @@ const experiences = [
 ]
 
 export default async function HomePage() {
-  const [homepageData, allDestinations, packages] = await Promise.all([
+  const [homepageData, allDestinations, packages, websiteContent] = await Promise.all([
     getHomepageDestinations(),
     getDestinations(),
     getPackages(),
+    getWebsiteContent(),
   ])
-  const hero = mediaValue(
-    allDestinations.find((item) => item.slug === 'kerala')?.heroImage ??
-      homepageData.destinations[0]?.heroImage,
-  )
+  const hero =
+    mediaValue(websiteContent.hero.heroImage) ??
+    mediaValue(
+      allDestinations.find((item) => item.slug === 'kerala')?.heroImage ??
+        homepageData.destinations[0]?.heroImage,
+    )
+  const heroCopy = websiteContent.hero
   return (
     <main>
       <section className="relative min-h-[82vh] overflow-hidden bg-[#123a36]">
@@ -59,24 +68,23 @@ export default async function HomePage() {
         <div className="relative mx-auto flex min-h-[82vh] max-w-[1440px] items-end px-5 pb-16 pt-32 md:px-10 md:pb-24">
           <div className="max-w-3xl text-white">
             <p className="mb-5 text-xs font-bold uppercase tracking-[.25em] text-[#e5d8bb]">
-              Explore more. Experience more.
+              {heroCopy.eyebrow}
             </p>
             <h1 className="font-display text-[clamp(4rem,9vw,8rem)] leading-[.82] tracking-[-.05em]">
-              Your Next Journey Begins Here.
+              {heroCopy.headline}
             </h1>
             <p className="mt-7 max-w-xl text-base leading-7 text-white/80">
-              Discover extraordinary destinations and thoughtfully curated travel experiences
-              designed around your preferences, interests, and budget.
+              {heroCopy.subheadline}
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="/destinations" className="btn-light">
-                Explore destinations
+              <Link href={heroCopy.primaryCtaHref} className="btn-light">
+                {heroCopy.primaryCtaLabel}
               </Link>
               <Link
-                href="/plan-your-trip"
+                href={heroCopy.secondaryCtaHref}
                 className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white hover:bg-white/10"
               >
-                Plan your trip
+                {heroCopy.secondaryCtaLabel}
               </Link>
             </div>
           </div>
@@ -136,9 +144,12 @@ export default async function HomePage() {
             copy="Illustrative itineraries with indicative prices, ready to be shaped around your travel dates and preferences."
           />
           <div className="mt-12 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
-            {packages.slice(0, 6).map((item) => (
-              <PackageCard key={item.id} item={item} />
-            ))}
+            {[...packages]
+              .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
+              .slice(0, 6)
+              .map((item) => (
+                <PackageCard key={item.id} item={item} />
+              ))}
           </div>
         </div>
       </section>
@@ -239,18 +250,100 @@ export default async function HomePage() {
           </div>
           <div className="rounded-[2rem] bg-[#e7dfcf] p-8 md:p-12">
             <p className="eyebrow">Testimonials</p>
-            <h2 className="font-display mt-5 text-5xl leading-none text-[#153b36]">
-              Your stories will live here.
-            </h2>
-            <blockquote className="mt-10 border-l-2 border-[#986c3d] pl-6 text-xl leading-8 text-[#435954]">
-              “Placeholder testimonial — genuine customer feedback will be added after approval.”
-            </blockquote>
-            <p className="mt-5 text-xs font-bold uppercase tracking-widest text-[#7b817d]">
-              Clearly labelled placeholder
-            </p>
+            {websiteContent.testimonials.length > 0 ? (
+              <>
+                <h2 className="font-display mt-5 text-5xl leading-none text-[#153b36]">
+                  Stories from our travellers.
+                </h2>
+                <div className="mt-8 space-y-6">
+                  {websiteContent.testimonials.map((t) => {
+                    const avatar = mediaValue(t.image)
+                    return (
+                      <article
+                        key={t.id}
+                        className="border-t border-[#153b361a] pt-6 first:border-t-0 first:pt-0"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="text-sm tracking-wider text-[#986c3d]" aria-label={`${t.rating} out of 5 stars`}>
+                            {'★'.repeat(t.rating)}
+                          </div>
+                          {t.trip && (
+                            <span className="text-[11px] font-bold uppercase tracking-widest text-[#60706c]">
+                              {t.trip}
+                            </span>
+                          )}
+                        </div>
+                        <blockquote className="mt-3 border-l-2 border-[#986c3d] pl-5 text-lg leading-7 text-[#29433e]">
+                          “{t.content}”
+                        </blockquote>
+                        <div className="mt-4 flex items-center gap-3">
+                          {avatar?.url && (
+                            <Image
+                              src={avatar.url}
+                              alt={avatar.alt || t.name}
+                              width={40}
+                              height={40}
+                              className="size-10 rounded-full object-cover border border-[#153b3620]"
+                            />
+                          )}
+                          <div>
+                            <p className="text-sm font-bold text-[#153b36]">{t.name}</p>
+                            {t.location && (
+                              <p className="text-xs text-[#60706c]">{t.location}</p>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="font-display mt-5 text-5xl leading-none text-[#153b36]">
+                  Your stories will live here.
+                </h2>
+                <blockquote className="mt-10 border-l-2 border-[#986c3d] pl-6 text-xl leading-8 text-[#435954]">
+                  “Placeholder testimonial — genuine customer feedback will be added after approval.”
+                </blockquote>
+                <p className="mt-5 text-xs font-bold uppercase tracking-widest text-[#7b817d]">
+                  Clearly labelled placeholder
+                </p>
+              </>
+            )}
           </div>
         </div>
       </section>
+
+      {websiteContent.faqs.length > 0 && (
+        <section className="section-shell bg-white">
+          <div className="mx-auto max-w-[1440px]">
+            <SectionHead
+              eyebrow="Frequently Asked Questions"
+              title="Thoughtful answers before you set out."
+            />
+            <div className="mt-10 grid gap-4 lg:grid-cols-2">
+              {websiteContent.faqs.map((faq, idx) => (
+                <details
+                  key={faq.id}
+                  open={idx < 2}
+                  className="group rounded-2xl border border-[#173d3820] bg-[#faf8f3] p-6 transition-colors open:bg-white"
+                >
+                  <summary className="flex cursor-pointer list-none items-start justify-between gap-4 font-display text-2xl leading-snug text-[#153b36]">
+                    <span>{faq.question}</span>
+                    <span className="mt-1 shrink-0 font-sans text-lg font-bold text-[#986c3d] transition-transform group-open:rotate-45">
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-4 whitespace-pre-line text-sm leading-7 text-[#5d6764]">
+                    {faq.answer}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="px-5 pb-20 md:px-10">
         <div className="mx-auto max-w-[1440px] rounded-[2rem] bg-[#986c3d] px-7 py-16 text-center text-white md:px-16">

@@ -13,6 +13,11 @@ import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
 import { requireSuperAdmin } from '../middleware/auth.js'
 import { sanitizeOptionalRichText, sanitizeRichText } from '../lib/sanitizeRichText.js'
+import {
+  PREDEFINED_PACKAGE_SECTION_DEFS,
+  serializePackageSections,
+  type PackageSectionRecord,
+} from '../lib/serializers.js'
 
 const router: IRouter = Router()
 router.use(requireSuperAdmin)
@@ -26,6 +31,28 @@ const textItemSchema = z.union([
     text: z.string().trim().min(1),
   }),
 ])
+
+const packageSectionPointSchema = z.object({
+  id: z.string().optional(),
+  text: z.string().trim().max(500).optional().default(''),
+})
+
+const packageSectionSchema = z.object({
+  id: z.string().optional(),
+  sectionType: z.enum([
+    'highlights',
+    'inclusions',
+    'exclusions',
+    'notes',
+    'accommodation',
+    'custom',
+  ]),
+  kind: z.enum(['predefined', 'custom']).optional(),
+  title: z.string().trim().max(160).optional().default(''),
+  visible: z.boolean().optional().default(true),
+  order: z.number().int().min(1).optional(),
+  points: z.array(packageSectionPointSchema).optional().default([]),
+})
 
 const accommodationItemSchema = z.object({
   id: z.string().optional(),
@@ -89,6 +116,7 @@ const createPackageSchema = z.object({
   importantNotes: z.array(textItemSchema).optional().default([]),
   accommodation: z.array(accommodationItemSchema).optional().default([]),
   itinerary: z.array(itineraryDaySchema).optional().default([]),
+  packageSections: z.array(packageSectionSchema).optional(),
 })
 
 const updatePackageSchema = createPackageSchema.partial()
@@ -164,6 +192,160 @@ function normalizeItinerary(days: Array<z.infer<typeof itineraryDaySchema>> | un
     }))
 }
 
+function normalizePackageSectionsForSave(
+  rawSections: Array<z.infer<typeof packageSectionSchema>> | undefined,
+  legacyArrays: {
+    highlights: Array<{ id: string; text: string }>
+    inclusions: Array<{ id: string; text: string }>
+    exclusions: Array<{ id: string; text: string }>
+    importantNotes: Array<{ id: string; text: string }>
+  },
+  existingSections?: PackageSectionRecord[],
+): {
+  sections: PackageSectionRecord[]
+  highlights: Array<{ id: string; text: string }>
+  inclusions: Array<{ id: string; text: string }>
+  exclusions: Array<{ id: string; text: string }>
+  importantNotes: Array<{ id: string; text: string }>
+  error?: string
+} {
+  let highlights = legacyArrays.highlights
+  let inclusions = legacyArrays.inclusions
+  let exclusions = legacyArrays.exclusions
+  let importantNotes = legacyArrays.importantNotes
+
+  const cleanPoints = (pts: Array<{ id?: string; text?: string }>) =>
+    pts
+      .map((p) => ({
+        id: p.id?.trim() || crypto.randomBytes(6).toString('hex'),
+        text: (p.text ?? '').trim(),
+      }))
+      .filter((p) => p.text.length > 0)
+
+  if (!rawSections) {
+    const base =
+      existingSections && existingSections.length > 0
+        ? existingSections
+        : PREDEFINED_PACKAGE_SECTION_DEFS.map((def, idx) => ({
+            id: def.id,
+            sectionType: def.sectionType,
+            kind: 'predefined' as const,
+            title: def.defaultTitle,
+            visible: true,
+            order: idx + 1,
+            points: [],
+          }))
+
+    const synced = base.map((sec, idx) => ({
+      ...sec,
+      order: idx + 1,
+      points:
+        sec.sectionType === 'highlights'
+          ? highlights
+          : sec.sectionType === 'inclusions'
+            ? inclusions
+            : sec.sectionType === 'exclusions'
+              ? exclusions
+              : sec.sectionType === 'notes'
+                ? importantNotes
+                : sec.sectionType === 'accommodation'
+                  ? []
+                  : sec.points,
+    }))
+
+    return { sections: synced, highlights, inclusions, exclusions, importantNotes }
+  }
+
+  const seenPredefined = new Set<string>()
+  const normalized: PackageSectionRecord[] = []
+
+  for (let i = 0; i < rawSections.length; i++) {
+    const sec = rawSections[i]
+    if (sec.sectionType !== 'custom') {
+      if (seenPredefined.has(sec.sectionType)) continue
+      seenPredefined.add(sec.sectionType)
+    }
+
+    const predefMeta = PREDEFINED_PACKAGE_SECTION_DEFS.find((d) => d.sectionType === sec.sectionType)
+    const trimmedTitle = (sec.title ?? '').trim()
+    const pts = sec.sectionType === 'accommodation' ? [] : cleanPoints(sec.points ?? [])
+
+    if (sec.sectionType === 'custom' && !trimmedTitle) {
+      if (pts.length === 0) {
+        continue
+      }
+      return {
+        sections: [],
+        highlights,
+        inclusions,
+        exclusions,
+        importantNotes,
+        error: 'Custom sections require a section title.',
+      }
+    }
+
+    const finalTitle = trimmedTitle || predefMeta?.defaultTitle || 'Custom Section'
+    const finalId = sec.id?.trim() || predefMeta?.id || crypto.randomBytes(6).toString('hex')
+
+    if (sec.sectionType === 'highlights') {
+      highlights = pts
+    } else if (sec.sectionType === 'inclusions') {
+      inclusions = pts
+    } else if (sec.sectionType === 'exclusions') {
+      exclusions = pts
+    } else if (sec.sectionType === 'notes') {
+      importantNotes = pts
+    }
+
+    const resolvedPoints =
+      sec.sectionType === 'highlights'
+        ? highlights
+        : sec.sectionType === 'inclusions'
+          ? inclusions
+          : sec.sectionType === 'exclusions'
+            ? exclusions
+            : sec.sectionType === 'notes'
+              ? importantNotes
+              : pts
+
+    normalized.push({
+      id: finalId,
+      sectionType: sec.sectionType,
+      kind: sec.sectionType === 'custom' ? 'custom' : 'predefined',
+      title: finalTitle,
+      visible: sec.visible !== false,
+      order: normalized.length + 1,
+      points: resolvedPoints,
+    })
+  }
+
+  for (const def of PREDEFINED_PACKAGE_SECTION_DEFS) {
+    if (!seenPredefined.has(def.sectionType)) {
+      const legacyPts =
+        def.sectionType === 'highlights'
+          ? highlights
+          : def.sectionType === 'inclusions'
+            ? inclusions
+            : def.sectionType === 'exclusions'
+              ? exclusions
+              : def.sectionType === 'notes'
+                ? importantNotes
+                : []
+      normalized.push({
+        id: def.id,
+        sectionType: def.sectionType,
+        kind: 'predefined',
+        title: def.defaultTitle,
+        visible: true,
+        order: normalized.length + 1,
+        points: legacyPts,
+      })
+    }
+  }
+
+  return { sections: normalized, highlights, inclusions, exclusions, importantNotes }
+}
+
 function serializePackage(pkg: Prisma.PackageGetPayload<{
   include: {
     destination: { select: { id: true; name: true; slug: true; status: true } }
@@ -199,6 +381,7 @@ function serializePackage(pkg: Prisma.PackageGetPayload<{
     inclusions: Array.isArray(pkg.inclusions) ? pkg.inclusions : [],
     exclusions: Array.isArray(pkg.exclusions) ? pkg.exclusions : [],
     importantNotes: Array.isArray(pkg.importantNotes) ? pkg.importantNotes : [],
+    packageSections: serializePackageSections(pkg),
     createdAt: pkg.createdAt.toISOString(),
     updatedAt: pkg.updatedAt.toISOString(),
   }
@@ -338,6 +521,17 @@ router.post('/', async (req, res) => {
       }
     }
 
+    const normalizedSections = normalizePackageSectionsForSave(input.packageSections, {
+      highlights: normalizeTextItems(input.highlights),
+      inclusions: normalizeTextItems(input.inclusions),
+      exclusions: normalizeTextItems(input.exclusions),
+      importantNotes: normalizeTextItems(input.importantNotes),
+    })
+    if (normalizedSections.error) {
+      res.status(400).json({ error: normalizedSections.error })
+      return
+    }
+
     const created = await prisma.package.create({
       data: {
         id: crypto.randomUUID(),
@@ -361,10 +555,11 @@ router.post('/', async (req, res) => {
         featured: input.featured,
         status: input.status,
         coverImageId: input.coverImageId || null,
-        highlights: normalizeTextItems(input.highlights),
-        inclusions: normalizeTextItems(input.inclusions),
-        exclusions: normalizeTextItems(input.exclusions),
-        importantNotes: normalizeTextItems(input.importantNotes),
+        highlights: normalizedSections.highlights,
+        inclusions: normalizedSections.inclusions,
+        exclusions: normalizedSections.exclusions,
+        importantNotes: normalizedSections.importantNotes,
+        packageSections: normalizedSections.sections as unknown as Prisma.InputJsonValue,
         accommodation: normalizeAccommodation(input.accommodation),
         itinerary: normalizeItinerary(input.itinerary),
       },
@@ -444,11 +639,50 @@ router.patch('/:id', async (req, res) => {
     if (input.featured !== undefined) data.featured = input.featured
     if (input.status !== undefined) data.status = input.status
     if (input.coverImageId !== undefined) data.coverImageId = input.coverImageId || null
-    if (input.highlights !== undefined) data.highlights = normalizeTextItems(input.highlights)
-    if (input.inclusions !== undefined) data.inclusions = normalizeTextItems(input.inclusions)
-    if (input.exclusions !== undefined) data.exclusions = normalizeTextItems(input.exclusions)
-    if (input.importantNotes !== undefined) {
-      data.importantNotes = normalizeTextItems(input.importantNotes)
+    const existingSections = serializePackageSections(existing)
+    const legacyArraysForUpdate = {
+      highlights:
+        input.highlights !== undefined
+          ? normalizeTextItems(input.highlights)
+          : serializePackageSections(existing).find((s) => s.sectionType === 'highlights')?.points ??
+            [],
+      inclusions:
+        input.inclusions !== undefined
+          ? normalizeTextItems(input.inclusions)
+          : serializePackageSections(existing).find((s) => s.sectionType === 'inclusions')?.points ??
+            [],
+      exclusions:
+        input.exclusions !== undefined
+          ? normalizeTextItems(input.exclusions)
+          : serializePackageSections(existing).find((s) => s.sectionType === 'exclusions')?.points ??
+            [],
+      importantNotes:
+        input.importantNotes !== undefined
+          ? normalizeTextItems(input.importantNotes)
+          : serializePackageSections(existing).find((s) => s.sectionType === 'notes')?.points ?? [],
+    }
+
+    if (
+      input.packageSections !== undefined ||
+      input.highlights !== undefined ||
+      input.inclusions !== undefined ||
+      input.exclusions !== undefined ||
+      input.importantNotes !== undefined
+    ) {
+      const normalizedSections = normalizePackageSectionsForSave(
+        input.packageSections,
+        legacyArraysForUpdate,
+        existingSections,
+      )
+      if (normalizedSections.error) {
+        res.status(400).json({ error: normalizedSections.error })
+        return
+      }
+      data.packageSections = normalizedSections.sections as unknown as Prisma.InputJsonValue
+      data.highlights = normalizedSections.highlights
+      data.inclusions = normalizedSections.inclusions
+      data.exclusions = normalizedSections.exclusions
+      data.importantNotes = normalizedSections.importantNotes
     }
     if (input.accommodation !== undefined) {
       data.accommodation = normalizeAccommodation(input.accommodation)

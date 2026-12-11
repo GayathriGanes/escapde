@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { authApi } from '../../lib/api';
 import { ENABLE_QUOTATIONS } from '../../config/features';
+import { useAdminStats } from '../../context/AdminStatsContext';
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -21,8 +22,13 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { summary } = useAdminStats();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+
+  const newEnquiries = (summary?.recentEnquiries ?? []).filter((e) => e.status === 'NEW');
+  const pendingFollowUps = summary?.upcomingFollowUps ?? [];
+  const attentionCount = (summary?.enquiries.newCount ?? 0) + (summary?.followUps.pending ?? 0);
 
   // Map route to friendly title & breadcrumbs
   const getPageInfo = (pathname: string) => {
@@ -45,13 +51,13 @@ export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
       case '/customers':
         return { title: 'Customer Directory', subtitle: 'Client preferences, contact history & notes' };
       case '/follow-ups':
-        return { title: 'Follow-ups & Client Tasks', subtitle: 'Scheduled calls, quotation reminders & deadlines' };
+        return { title: 'Follow-ups & Client Tasks', subtitle: 'Scheduled enquiry check-ins, due dates & consultation reminders' };
       case '/content':
-        return { title: 'Website Content', subtitle: 'Manage homepage sections, testimonials & FAQ copy' };
+        return { title: 'Website Content', subtitle: 'Manage hero banner, about page, testimonials & FAQ copy' };
       case '/analytics':
         return { title: 'Travel Portfolio & Demand Analytics', subtitle: 'Destination popularity, enquiry trends & seasonality' };
       case '/settings':
-        return { title: 'Website & Brand Settings', subtitle: 'Brand profile, contact channels & SEO defaults' };
+        return { title: 'Website & Brand Settings', subtitle: 'Brand profile, logo management, contact channels & SEO defaults' };
       case '/activity-logs':
         return { title: 'Administrative Activity Logs', subtitle: 'Immutable audit trail of all administrative actions' };
       case '/profile':
@@ -115,30 +121,69 @@ export const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
         {/* Notification Bell */}
         <div className="relative">
           <button
+            type="button"
             onClick={() => setShowNotifications(!showNotifications)}
+            aria-label="Notifications"
             className="relative rounded-lg p-2 text-[#746B60] hover:bg-[#F2EEE7] hover:text-[#29271F] transition-colors"
           >
             <Bell className="h-4 w-4" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#915C27]" />
+            {attentionCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#915C27]" />
+            )}
           </button>
 
           {showNotifications && (
             <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-[#DDD6CB] bg-[#FFFDFC] p-4 shadow-xl z-50 text-[#29271F]">
               <div className="flex items-center justify-between border-b border-[#E8E2D8] pb-2">
                 <span className="text-xs font-bold text-[#29271F]">Notifications</span>
-                <span className="text-[10px] text-[#915C27] font-semibold bg-[#FBF6EF] px-2 py-0.5 rounded-full border border-[#E8CDA9]">3 Pending</span>
+                <span className="text-[10px] text-[#915C27] font-semibold bg-[#FBF6EF] px-2 py-0.5 rounded-full border border-[#E8CDA9]">
+                  {attentionCount} Pending
+                </span>
               </div>
-              <div className="mt-3 space-y-2 text-xs">
-                <div className="rounded-xl bg-[#FAF8F4] border border-[#E8E2D8] p-2.5">
-                  <p className="font-semibold text-[#29271F]">High Priority Follow-up</p>
-                  <p className="text-[#746B60] text-[11px] mt-0.5">Call Arun Sharma re: Swiss pass upgrade</p>
-                  <span className="text-[10px] text-[#82520F] font-semibold">Due in 2 hours</span>
-                </div>
-                <div className="rounded-xl bg-[#FAF8F4] border border-[#E8E2D8] p-2.5">
-                  <p className="font-semibold text-[#29271F]">New Enquiry Received</p>
-                  <p className="text-[#746B60] text-[11px] mt-0.5">Karthik Rajendran requested Kashmir Retreat</p>
-                  <span className="text-[10px] text-[#746B60]">1 hour ago</span>
-                </div>
+              <div className="mt-3 space-y-2 text-xs max-h-72 overflow-y-auto">
+                {pendingFollowUps.slice(0, 2).map((fu) => (
+                  <button
+                    key={fu.id}
+                    type="button"
+                    onClick={() => {
+                      setShowNotifications(false);
+                      navigate('/follow-ups');
+                    }}
+                    className="w-full text-left rounded-xl bg-[#FAF8F4] border border-[#E8E2D8] p-2.5 hover:border-[#915C27]/40 transition-colors"
+                  >
+                    <p className="font-semibold text-[#29271F]">
+                      {fu.isOverdue ? 'Overdue Follow-up' : 'Pending Follow-up'}
+                    </p>
+                    <p className="text-[#746B60] text-[11px] mt-0.5 line-clamp-1">{fu.title}</p>
+                    <span className="text-[10px] text-[#82520F] font-semibold">
+                      Due {new Date(fu.dueDate).toLocaleDateString()}
+                    </span>
+                  </button>
+                ))}
+                {newEnquiries.slice(0, 2).map((enq) => (
+                  <button
+                    key={enq.id}
+                    type="button"
+                    onClick={() => {
+                      setShowNotifications(false);
+                      navigate('/enquiries');
+                    }}
+                    className="w-full text-left rounded-xl bg-[#FAF8F4] border border-[#E8E2D8] p-2.5 hover:border-[#915C27]/40 transition-colors"
+                  >
+                    <p className="font-semibold text-[#29271F]">New Enquiry Received</p>
+                    <p className="text-[#746B60] text-[11px] mt-0.5 line-clamp-1">
+                      {enq.name} · {enq.packageName || enq.destination || 'General Enquiry'}
+                    </p>
+                    <span className="text-[10px] text-[#746B60]">
+                      {new Date(enq.createdAt).toLocaleDateString()}
+                    </span>
+                  </button>
+                ))}
+                {attentionCount === 0 && (
+                  <p className="py-4 text-center text-[11px] text-[#746B60]">
+                    All caught up — no pending enquiries or follow-ups.
+                  </p>
+                )}
               </div>
             </div>
           )}

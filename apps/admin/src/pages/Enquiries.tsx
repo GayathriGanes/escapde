@@ -19,6 +19,7 @@ import {
 import { StatusBadge } from '../components/ui/Badge'
 import { Modal } from '../components/ui/Modal'
 import { ENABLE_QUOTATIONS } from '../config/features'
+import { useAdminStats } from '../context/AdminStatsContext'
 
 const STATUS_TABS: Array<{ key: string; label: string }> = [
   { key: 'all', label: 'All' },
@@ -134,6 +135,7 @@ function extractSelectedExperiences(details: Record<string, unknown> | null): st
 }
 
 export const Enquiries: React.FC = () => {
+  const { refreshStats } = useAdminStats()
   const [enquiries, setEnquiries] = useState<ApiEnquiry[]>([])
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
@@ -204,6 +206,7 @@ export const Enquiries: React.FC = () => {
       setSelectedEnquiry(res.enquiry)
       notify('success', `Updated status for ${res.enquiry.name} to ${newStatus.replace('_', ' ')}.`)
       loadEnquiries()
+      refreshStats()
     } catch (err) {
       if (err instanceof ApiError) {
         notify('error', err.message)

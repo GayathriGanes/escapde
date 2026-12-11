@@ -10,6 +10,7 @@ import {
   Database,
 } from 'lucide-react';
 import { authApi, ApiError } from '../lib/api';
+import { ENABLE_QUOTATIONS } from '../config/features';
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
@@ -88,7 +89,9 @@ export const Login: React.FC = () => {
           </h2>
 
           <p className="text-sm text-[#DDD6CB] leading-relaxed">
-            Manage authentic destinations, curated packages, day-by-day itineraries and client quotations with complete operational independence.
+            {ENABLE_QUOTATIONS
+              ? 'Manage authentic destinations, curated packages, day-by-day itineraries and client quotations with complete operational independence.'
+              : 'Manage authentic destinations, curated packages, day-by-day itineraries and client enquiries with complete operational independence.'}
           </p>
 
           <div className="space-y-3 pt-2 text-xs text-[#E8E2D8]">
@@ -139,7 +142,9 @@ export const Login: React.FC = () => {
               Super Admin Sign In
             </h2>
             <p className="mt-1 text-xs text-[#746B60]">
-              Sign in to manage itineraries, quotations and customer operations.
+              {ENABLE_QUOTATIONS
+                ? 'Sign in to manage itineraries, quotations and customer operations.'
+                : 'Sign in to manage itineraries, enquiries and customer operations.'}
             </p>
           </div>
 

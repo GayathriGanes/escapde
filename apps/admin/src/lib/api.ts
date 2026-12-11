@@ -130,6 +130,24 @@ export interface ApiLinkedPackage {
   destinationName?: string | null
 }
 
+export type PackageSectionType =
+  | 'highlights'
+  | 'inclusions'
+  | 'exclusions'
+  | 'notes'
+  | 'accommodation'
+  | 'custom'
+
+export interface ApiPackageSection {
+  id: string
+  sectionType: PackageSectionType
+  kind: 'predefined' | 'custom'
+  title: string
+  visible: boolean
+  order: number
+  points: ApiTextEntry[]
+}
+
 export interface ApiPackage extends ApiLinkedPackage {
   travelType: 'domestic' | 'international'
   summary: string
@@ -147,6 +165,7 @@ export interface ApiPackage extends ApiLinkedPackage {
   importantNotes: ApiTextEntry[]
   accommodation: ApiAccommodationStay[]
   itinerary: ApiItineraryDay[]
+  packageSections?: ApiPackageSection[]
   createdAt: string
   updatedAt: string
 }
@@ -175,6 +194,7 @@ export interface PackageFormPayload {
   importantNotes?: ApiTextEntry[]
   accommodation?: ApiAccommodationStay[]
   itinerary?: ApiItineraryDay[]
+  packageSections?: ApiPackageSection[]
 }
 
 export interface ApiDestination {
@@ -538,6 +558,17 @@ export const packagesApi = {
   },
 }
 
+export interface ApiSocialLink {
+  id: string
+  platform: string
+  name: string
+  url: string
+  icon: string
+  enabled: boolean
+  order: number
+  isCustom: boolean
+}
+
 export interface ApiSiteSettings {
   id: string
   brandName: string
@@ -553,6 +584,7 @@ export interface ApiSiteSettings {
   defaultSeoTitle?: string | null
   defaultSeoDescription?: string | null
   homePageDestinationLimit: number
+  socialLinks?: ApiSocialLink[]
   updatedAt: string
 }
 
@@ -658,6 +690,22 @@ export const mediaApi = {
   },
 }
 
+export interface SiteSettingsUpdatePayload {
+  logoUrl?: string | null
+  brandName?: string
+  tagline?: string
+  phone?: string
+  email?: string
+  instagram?: string
+  address?: string
+  whatsapp?: string | null
+  businessHours?: string | null
+  defaultSeoTitle?: string | null
+  defaultSeoDescription?: string | null
+  homePageDestinationLimit?: number
+  socialLinks?: ApiSocialLink[]
+}
+
 export const siteSettingsApi = {
   get() {
     return apiFetch<{ settings: ApiSiteSettings }>('/api/site-settings')
@@ -666,6 +714,240 @@ export const siteSettingsApi = {
     return apiFetch<{ settings: ApiSiteSettings }>('/api/site-settings', {
       method: 'PATCH',
       body: JSON.stringify({ logoUrl }),
+    })
+  },
+  update(payload: SiteSettingsUpdatePayload) {
+    return apiFetch<{ settings: ApiSiteSettings }>('/api/site-settings', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+}
+
+export interface ApiHeroContent {
+  eyebrow: string
+  headline: string
+  subheadline: string
+  primaryCtaLabel: string
+  primaryCtaHref: string
+  secondaryCtaLabel: string
+  secondaryCtaHref: string
+  heroImageId: string | null
+  heroImage: ApiMedia | null
+}
+
+export interface ApiHeroUpdatePayload {
+  eyebrow: string
+  headline: string
+  subheadline: string
+  primaryCtaLabel: string
+  primaryCtaHref: string
+  secondaryCtaLabel: string
+  secondaryCtaHref: string
+  heroImageId: string | null
+}
+
+export interface ApiTestimonialItem {
+  id: string
+  name: string
+  content: string
+  location: string
+  trip: string
+  rating: number
+  imageId: string | null
+  image: ApiMedia | null
+  published: boolean
+  visible: boolean
+  order: number
+}
+
+export interface ApiTestimonialSaveItem {
+  id?: string
+  name: string
+  content: string
+  location?: string
+  trip?: string
+  rating?: number
+  imageId?: string | null
+  published: boolean
+  visible: boolean
+  order?: number
+}
+
+export interface ApiFaqItem {
+  id: string
+  question: string
+  answer: string
+  published: boolean
+  order: number
+}
+
+export interface ApiFaqSaveItem {
+  id?: string
+  question: string
+  answer: string
+  published: boolean
+  order?: number
+}
+
+export interface ApiAboutStoryParagraph {
+  id: string
+  text: string
+  order: number
+  visible: boolean
+}
+
+export interface ApiAboutApproachItem {
+  id: string
+  title: string
+  description: string
+  order: number
+  visible: boolean
+}
+
+export interface ApiAboutServiceItem {
+  id: string
+  text: string
+  order: number
+  visible: boolean
+}
+
+export interface ApiAboutUsContent {
+  hero: {
+    eyebrow: string
+    title: string
+    copy: string
+    heroImageId: string | null
+    heroImage: ApiMedia | null
+  }
+  story: {
+    visible: boolean
+    eyebrow: string
+    heading: string
+    paragraphs: ApiAboutStoryParagraph[]
+    imageId: string | null
+    image: ApiMedia | null
+  }
+  approach: {
+    visible: boolean
+    eyebrow: string
+    items: ApiAboutApproachItem[]
+  }
+  mission: {
+    visible: boolean
+    eyebrow: string
+    statement: string
+    footnote: string
+  }
+  vision: {
+    visible: boolean
+    eyebrow: string
+    statement: string
+    footnote: string
+  }
+  services: {
+    visible: boolean
+    eyebrow: string
+    items: ApiAboutServiceItem[]
+    ctaVisible: boolean
+    ctaLabel: string
+    ctaHref: string
+  }
+}
+
+export interface ApiAboutUsState {
+  draft: ApiAboutUsContent
+  published: ApiAboutUsContent
+  hasUnpublishedChanges: boolean
+  draftUpdatedAt: string | null
+  publishedAt: string | null
+}
+
+export interface ApiAboutUsSavePayload {
+  action: 'draft' | 'publish' | 'discard'
+  hero?: {
+    eyebrow: string
+    title: string
+    copy: string
+    heroImageId: string | null
+  }
+  story?: {
+    visible: boolean
+    eyebrow: string
+    heading: string
+    paragraphs: ApiAboutStoryParagraph[]
+    imageId: string | null
+  }
+  approach?: {
+    visible: boolean
+    eyebrow: string
+    items: ApiAboutApproachItem[]
+  }
+  mission?: {
+    visible: boolean
+    eyebrow: string
+    statement: string
+    footnote: string
+  }
+  vision?: {
+    visible: boolean
+    eyebrow: string
+    statement: string
+    footnote: string
+  }
+  services?: {
+    visible: boolean
+    eyebrow: string
+    items: ApiAboutServiceItem[]
+    ctaVisible: boolean
+    ctaLabel: string
+    ctaHref: string
+  }
+}
+
+export interface ApiWebsiteContentResponse {
+  hero: ApiHeroContent
+  defaultHeroImage: ApiMedia | null
+  about: ApiAboutUsState
+  testimonials: ApiTestimonialItem[]
+  faqs: ApiFaqItem[]
+  updatedAt: {
+    hero: string | null
+    about: string | null
+    testimonials: string | null
+    faq: string | null
+  }
+}
+
+export const websiteContentApi = {
+  get() {
+    return apiFetch<ApiWebsiteContentResponse>('/api/website-content')
+  },
+  updateHero(payload: ApiHeroUpdatePayload) {
+    return apiFetch<{ hero: ApiHeroContent; updatedAt: string }>('/api/website-content/hero', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+  updateAbout(payload: ApiAboutUsSavePayload) {
+    return apiFetch<{ about: ApiAboutUsState; updatedAt: string }>('/api/website-content/about', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+  updateTestimonials(items: ApiTestimonialSaveItem[]) {
+    return apiFetch<{ testimonials: ApiTestimonialItem[]; updatedAt: string }>(
+      '/api/website-content/testimonials',
+      {
+        method: 'PUT',
+        body: JSON.stringify({ items }),
+      },
+    )
+  },
+  updateFaqs(items: ApiFaqSaveItem[]) {
+    return apiFetch<{ faqs: ApiFaqItem[]; updatedAt: string }>('/api/website-content/faq', {
+      method: 'PUT',
+      body: JSON.stringify({ items }),
     })
   },
 }
@@ -728,5 +1010,165 @@ export const activityLogsApi = {
   list(entityType?: string) {
     const qs = entityType ? `?entityType=${encodeURIComponent(entityType)}` : ''
     return apiFetch<{ logs: ApiActivityLog[] }>(`/api/activity-logs${qs}`)
+  },
+}
+
+export type FollowUpStatus = 'PENDING' | 'COMPLETED' | 'OVERDUE'
+export type FollowUpPriority = 'LOW' | 'MEDIUM' | 'HIGH'
+
+export interface ApiFollowUp {
+  id: string
+  title: string
+  dueDate: string
+  priority: FollowUpPriority
+  status: FollowUpStatus
+  effectiveStatus: FollowUpStatus
+  isOverdue: boolean
+  notes: string
+  enquiryId: string | null
+  customerId: string | null
+  customerName: string
+  customerPhone: string
+  enquiry?: {
+    id: string
+    name: string
+    email: string
+    phone: string
+    packageName: string | null
+    destination: string | null
+    status: EnquiryStatus
+  } | null
+  customer?: {
+    id: string
+    name: string
+    email: string | null
+    phone: string | null
+  } | null
+  assignedTo: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ApiFollowUpStats {
+  total: number
+  pending: number
+  overdue: number
+  completed: number
+  highPriority: number
+}
+
+export interface FollowUpFormPayload {
+  title: string
+  dueDate: string
+  priority: FollowUpPriority
+  status?: FollowUpStatus
+  notes?: string | null
+  enquiryId?: string | null
+  customerId?: string | null
+}
+
+export const followUpsApi = {
+  list(params?: { status?: string; priority?: string; search?: string }) {
+    const query = new URLSearchParams()
+    if (params?.status && params.status !== 'all' && params.status !== 'ALL') {
+      query.set('status', params.status)
+    }
+    if (params?.priority && params.priority !== 'all' && params.priority !== 'ALL') {
+      query.set('priority', params.priority)
+    }
+    if (params?.search) {
+      query.set('search', params.search)
+    }
+    const qs = query.toString()
+    return apiFetch<{ followUps: ApiFollowUp[]; stats: ApiFollowUpStats }>(
+      `/api/follow-ups${qs ? `?${qs}` : ''}`,
+    )
+  },
+  create(payload: FollowUpFormPayload) {
+    return apiFetch<{ followUp: ApiFollowUp }>('/api/follow-ups', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  update(id: string, payload: Partial<FollowUpFormPayload>) {
+    return apiFetch<{ followUp: ApiFollowUp }>(`/api/follow-ups/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+  remove(id: string) {
+    return apiFetch<{ success: boolean }>(`/api/follow-ups/${id}`, {
+      method: 'DELETE',
+    })
+  },
+}
+
+export interface ApiDashboardSummary {
+  generatedAt: string
+  destinations: {
+    total: number
+    published: number
+    draft: number
+    archived: number
+    homePageSelected: number
+    domestic: number
+    international: number
+  }
+  packages: {
+    total: number
+    published: number
+    draft: number
+    archived: number
+  }
+  media: {
+    total: number
+  }
+  enquiries: {
+    total: number
+    newCount: number
+    activeCount: number
+    byStatus: Record<EnquiryStatus, number>
+  }
+  customers: {
+    total: number
+  }
+  followUps: {
+    total: number
+    pending: number
+    overdue: number
+    completed: number
+  }
+  recentEnquiries: ApiEnquiry[]
+  upcomingFollowUps: Array<{
+    id: string
+    title: string
+    dueDate: string
+    priority: FollowUpPriority
+    status: FollowUpStatus
+    effectiveStatus: FollowUpStatus
+    isOverdue: boolean
+    notes: string | null
+    customerName: string | null
+    enquiryLabel: string | null
+  }>
+  activePackages: Array<{
+    id: string
+    title: string
+    slug: string
+    identifier: string
+    travelType: string
+    summary: string
+    startingPrice: number
+    showPrice: boolean
+    days: number
+    nights: number
+    featured: boolean
+  }>
+  recentActivity: ApiActivityLog[]
+}
+
+export const dashboardApi = {
+  summary() {
+    return apiFetch<ApiDashboardSummary>('/api/dashboard/summary')
   },
 }

@@ -9,9 +9,11 @@ import {
   FileText,
 } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
+import { useAdminStats } from '../context/AdminStatsContext';
 import { ApiError, mediaApi, type ApiMedia } from '../lib/api';
 
 export const MediaLibrary: React.FC = () => {
+  const { refreshStats } = useAdminStats();
   const [mediaList, setMediaList] = useState<ApiMedia[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export const MediaLibrary: React.FC = () => {
     try {
       const { media } = await mediaApi.uploadFile(file);
       setMediaList((prev) => [media, ...prev]);
+      refreshStats();
     } catch (err) {
       setFeedback(err instanceof ApiError ? err.message : 'Upload failed.');
     } finally {

@@ -31,8 +31,10 @@ import { VisibilityToggle } from '../components/destinations/VisibilityToggle'
 import { PackageDetailsModal } from '../components/packages/PackageDetailsModal'
 import { PackageFormDrawer } from '../components/packages/PackageFormDrawer'
 import { PackagePreviewModal } from '../components/packages/PackagePreviewModal'
+import { useAdminStats } from '../context/AdminStatsContext'
 
 export const Packages: React.FC = () => {
+  const { refreshStats } = useAdminStats()
   const [packages, setPackages] = useState<ApiPackage[]>([])
   const [allDestinations, setAllDestinations] = useState<ApiDestination[]>([])
   const [allMedia, setAllMedia] = useState<ApiMedia[]>([])
@@ -114,11 +116,11 @@ export const Packages: React.FC = () => {
   const handleSavePackage = async (payload: PackageFormPayload, existingId?: string) => {
     if (existingId) {
       const { package: updated } = await packagesApi.update(existingId, payload)
-      await loadPackages()
+      await Promise.all([loadPackages(), refreshStats()])
       notify('success', `Saved changes to "${updated.title}".`)
     } else {
       const { package: created } = await packagesApi.create(payload)
-      await loadPackages()
+      await Promise.all([loadPackages(), refreshStats()])
       notify('success', `Created travel package "${created.title}".`)
     }
   }
@@ -139,7 +141,7 @@ export const Packages: React.FC = () => {
   const handlePublish = async (pkg: ApiPackage) => {
     try {
       await packagesApi.publish(pkg.id)
-      await loadPackages()
+      await Promise.all([loadPackages(), refreshStats()])
       notify('success', `"${pkg.title}" is now Published.`)
     } catch (err) {
       notify('error', err instanceof ApiError ? err.message : 'Failed to publish package.')
@@ -151,7 +153,7 @@ export const Packages: React.FC = () => {
     setConfirmBusy(true)
     try {
       await packagesApi.archive(archiveTarget.id)
-      await loadPackages()
+      await Promise.all([loadPackages(), refreshStats()])
       notify('success', `Archived package "${archiveTarget.title}".`)
       setArchiveTarget(null)
     } catch (err) {
@@ -429,9 +431,16 @@ export const Packages: React.FC = () => {
             >
               <div>
                 <div className="p-4 pb-2 flex items-center justify-between gap-2">
-                  <span className="rounded bg-[#FBF6EF] px-2 py-0.5 text-[11px] font-bold text-[#915C27] border border-[#E8CDA9]">
-                    {pkg.identifier}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="rounded bg-[#FBF6EF] px-2 py-0.5 text-[11px] font-bold text-[#915C27] border border-[#E8CDA9]">
+                      {pkg.identifier}
+                    </span>
+                    {pkg.featured && (
+                      <span className="rounded bg-[#FBF6EF] px-2 py-0.5 text-[10px] font-bold text-[#82520F] border border-[#E8CDA9]">
+                        ★ Featured
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5">
                     <Badge variant={pkg.travelType === 'international' ? 'olive' : 'bronze'} size="sm">
                       {pkg.travelType}

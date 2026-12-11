@@ -36,10 +36,12 @@ import {
   DESTINATION_TYPE_OPTIONS,
   formatDestinationTypeLabel,
 } from '../components/destinations/helpers'
+import { useAdminStats } from '../context/AdminStatsContext'
 
 type ActiveTab = 'all' | 'homepage'
 
 export const Destinations: React.FC = () => {
+  const { refreshStats } = useAdminStats()
   const [activeTab, setActiveTab] = useState<ActiveTab>('all')
 
   // All Destinations state
@@ -156,8 +158,13 @@ export const Destinations: React.FC = () => {
   }, [showNotification])
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([loadDestinations(), loadHomepageConfig(), loadReferenceData()])
-  }, [loadDestinations, loadHomepageConfig, loadReferenceData])
+    await Promise.all([
+      loadDestinations(),
+      loadHomepageConfig(),
+      loadReferenceData(),
+      refreshStats(),
+    ])
+  }, [loadDestinations, loadHomepageConfig, loadReferenceData, refreshStats])
 
   useEffect(() => {
     loadReferenceData()

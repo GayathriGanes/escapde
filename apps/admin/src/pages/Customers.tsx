@@ -11,6 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 import { ApiError, customersApi, type ApiCustomer } from '../lib/api'
+import { ENABLE_QUOTATIONS } from '../config/features'
 import { StatusBadge } from '../components/ui/Badge'
 import { Modal } from '../components/ui/Modal'
 
@@ -186,7 +187,8 @@ export const Customers: React.FC = () => {
                 <div className="border-t border-[#E8E2D8] bg-[#FAF8F4] -mx-5 -mb-5 px-5 py-2.5 flex items-center justify-between text-[11px] text-[#746B60] rounded-b-2xl">
                   <span className="flex items-center gap-2">
                     <MessageSquare className="h-3.5 w-3.5 text-[#915C27]" />
-                    {cust.totalEnquiries} Enquiries • {cust.totalQuotations} Quotes
+                    {cust.totalEnquiries} Enquiries
+                    {ENABLE_QUOTATIONS ? ` • ${cust.totalQuotations} Quotes` : ''}
                   </span>
                   <span className="text-[#915C27] font-semibold group-hover:underline">
                     View Profile →
@@ -265,11 +267,11 @@ export const Customers: React.FC = () => {
               </div>
               <div>
                 <span className="text-[10px] text-[#746B60] uppercase font-semibold">
-                  Enquiries / Quotes
+                  {ENABLE_QUOTATIONS ? 'Enquiries / Quotes' : 'Enquiries'}
                 </span>
                 <p className="font-semibold text-[#915C27] mt-0.5">
-                  {selectedCustomer.totalEnquiries} Enquiries • {selectedCustomer.totalQuotations}{' '}
-                  Quotes
+                  {selectedCustomer.totalEnquiries} Enquiries
+                  {ENABLE_QUOTATIONS ? ` • ${selectedCustomer.totalQuotations} Quotes` : ''}
                 </p>
               </div>
             </div>

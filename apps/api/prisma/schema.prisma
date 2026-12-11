@@ -242,6 +242,7 @@ model Package {
   inclusions            Json                  @default("[]")
   exclusions            Json                  @default("[]")
   importantNotes        Json                  @default("[]")
+  packageSections       Json                  @default("[]")
 
   seoTitle              String?
   seoDescription        String?               @db.Text
@@ -430,6 +431,7 @@ model WebsiteSetting {
   defaultSeoTitle          String?
   defaultSeoDescription    String?  @db.Text
   homePageDestinationLimit Int      @default(6)
+  socialLinks              Json     @default("[]")
   updatedAt                DateTime @updatedAt
 
   @@map("website_settings")

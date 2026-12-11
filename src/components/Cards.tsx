@@ -66,6 +66,11 @@ export function PackageCard({ item }: { item: Package | PublicPackage }) {
             className="object-cover transition duration-700 group-hover:scale-105"
           />
         )}
+        {Boolean(item.featured) && (
+          <span className="absolute top-4 right-4 rounded-full border border-[#d8c9a7]/70 bg-[#986c3d]/95 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#fff8eb] shadow-xs backdrop-blur-xs">
+            ★ Featured
+          </span>
+        )}
         <span className="absolute bottom-4 left-4 rounded-full bg-[#123a36] px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-white">
           {item.days} days · {item.nights} nights
         </span>

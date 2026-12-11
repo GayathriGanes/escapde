@@ -47,6 +47,159 @@ export interface DestinationSectionItem {
   customFields: DestinationCustomField[]
 }
 
+export type PackageSectionType =
+  | 'highlights'
+  | 'inclusions'
+  | 'exclusions'
+  | 'notes'
+  | 'accommodation'
+  | 'custom'
+
+export interface PackageSectionPoint {
+  id: string
+  text: string
+}
+
+export interface PackageSectionRecord {
+  id: string
+  sectionType: PackageSectionType
+  kind: 'predefined' | 'custom'
+  title: string
+  visible: boolean
+  order: number
+  points: PackageSectionPoint[]
+}
+
+export const PREDEFINED_PACKAGE_SECTION_DEFS: Array<{
+  id: string
+  sectionType: Exclude<PackageSectionType, 'custom'>
+  defaultTitle: string
+}> = [
+  { id: 'predef-highlights', sectionType: 'highlights', defaultTitle: 'Trip Highlights' },
+  { id: 'predef-inclusions', sectionType: 'inclusions', defaultTitle: 'Inclusions' },
+  { id: 'predef-exclusions', sectionType: 'exclusions', defaultTitle: 'Exclusions' },
+  { id: 'predef-notes', sectionType: 'notes', defaultTitle: 'Important Notes' },
+  { id: 'predef-accommodation', sectionType: 'accommodation', defaultTitle: 'Accommodation & Stays' },
+]
+
+const VALID_PACKAGE_SECTION_TYPES = new Set<PackageSectionType>([
+  'highlights',
+  'inclusions',
+  'exclusions',
+  'notes',
+  'accommodation',
+  'custom',
+])
+
+export function coercePackageTextPoints(raw: unknown, prefix = 'pt'): PackageSectionPoint[] {
+  if (!Array.isArray(raw)) return []
+  const points: PackageSectionPoint[] = []
+  raw.forEach((entry, idx) => {
+    if (typeof entry === 'string' && entry.trim()) {
+      points.push({ id: `${prefix}-${idx + 1}`, text: entry.trim() })
+    } else if (entry && typeof entry === 'object') {
+      const rec = entry as Record<string, unknown>
+      const text = typeof rec.text === 'string' ? rec.text.trim() : ''
+      if (text) {
+        points.push({
+          id: typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : `${prefix}-${idx + 1}`,
+          text,
+        })
+      }
+    }
+  })
+  return points
+}
+
+export function serializePackageSections(pkg: {
+  packageSections?: unknown
+  highlights?: unknown
+  inclusions?: unknown
+  exclusions?: unknown
+  importantNotes?: unknown
+}): PackageSectionRecord[] {
+  const legacyPointsByType: Record<string, PackageSectionPoint[]> = {
+    highlights: coercePackageTextPoints(pkg.highlights, 'hl'),
+    inclusions: coercePackageTextPoints(pkg.inclusions, 'inc'),
+    exclusions: coercePackageTextPoints(pkg.exclusions, 'exc'),
+    notes: coercePackageTextPoints(pkg.importantNotes, 'note'),
+  }
+
+  const rawList = Array.isArray(pkg.packageSections) ? pkg.packageSections : []
+  if (rawList.length === 0) {
+    return PREDEFINED_PACKAGE_SECTION_DEFS.map((def, idx) => ({
+      id: def.id,
+      sectionType: def.sectionType,
+      kind: 'predefined',
+      title: def.defaultTitle,
+      visible: true,
+      order: idx + 1,
+      points: legacyPointsByType[def.sectionType] ?? [],
+    }))
+  }
+
+  const seenPredefined = new Set<string>()
+  const parsed: PackageSectionRecord[] = []
+
+  rawList.forEach((entry, idx) => {
+    if (!entry || typeof entry !== 'object') return
+    const rec = entry as Record<string, unknown>
+    const rawType = typeof rec.sectionType === 'string' ? rec.sectionType : 'custom'
+    if (!VALID_PACKAGE_SECTION_TYPES.has(rawType as PackageSectionType)) return
+    const sectionType = rawType as PackageSectionType
+
+    if (sectionType !== 'custom') {
+      if (seenPredefined.has(sectionType)) return
+      seenPredefined.add(sectionType)
+    }
+
+    const predefMeta = PREDEFINED_PACKAGE_SECTION_DEFS.find((d) => d.sectionType === sectionType)
+    const fallbackTitle = predefMeta?.defaultTitle ?? 'Custom Section'
+    const title =
+      typeof rec.title === 'string' && rec.title.trim() ? rec.title.trim() : fallbackTitle
+
+    const points =
+      sectionType === 'accommodation'
+        ? []
+        : sectionType === 'custom'
+          ? coercePackageTextPoints(rec.points, `csec-${idx + 1}`)
+          : coercePackageTextPoints(rec.points, sectionType).length > 0
+            ? coercePackageTextPoints(rec.points, sectionType)
+            : legacyPointsByType[sectionType] ?? []
+
+    parsed.push({
+      id:
+        typeof rec.id === 'string' && rec.id.trim()
+          ? rec.id.trim()
+          : predefMeta?.id ?? `sec-${idx + 1}`,
+      sectionType,
+      kind: sectionType === 'custom' ? 'custom' : 'predefined',
+      title,
+      visible: rec.visible !== false,
+      order: typeof rec.order === 'number' && Number.isFinite(rec.order) ? rec.order : idx + 1,
+      points,
+    })
+  })
+
+  for (const def of PREDEFINED_PACKAGE_SECTION_DEFS) {
+    if (!seenPredefined.has(def.sectionType)) {
+      parsed.push({
+        id: def.id,
+        sectionType: def.sectionType,
+        kind: 'predefined',
+        title: def.defaultTitle,
+        visible: true,
+        order: parsed.length + 1,
+        points: legacyPointsByType[def.sectionType] ?? [],
+      })
+    }
+  }
+
+  return parsed
+    .sort((a, b) => a.order - b.order)
+    .map((sec, idx) => ({ ...sec, order: idx + 1 }))
+}
+
 export interface DestinationPageSection {
   id: string
   sectionType: DestinationSectionType

@@ -5,13 +5,16 @@ import express, { type Express } from 'express'
 import activityLogsRouter from './routes/activityLogs.js'
 import authRouter from './routes/auth.js'
 import customersRouter from './routes/customers.js'
+import dashboardRouter from './routes/dashboard.js'
 import destinationsRouter from './routes/destinations.js'
 import enquiriesRouter from './routes/enquiries.js'
+import followUpsRouter from './routes/followUps.js'
 import homepageDestinationsRouter from './routes/homepageDestinations.js'
 import mediaRouter, { serveMediaFileHandler } from './routes/media.js'
 import packagesRouter from './routes/packages.js'
 import publicRouter from './routes/public.js'
 import siteSettingsRouter from './routes/siteSettings.js'
+import websiteContentRouter from './routes/websiteContent.js'
 
 const app: Express = express()
 const port = Number(process.env.PORT) || 5000
@@ -48,9 +51,12 @@ app.use('/api/destinations', destinationsRouter)
 app.use('/api/homepage-destinations', homepageDestinationsRouter)
 app.use('/api/packages', packagesRouter)
 app.use('/api/enquiries', enquiriesRouter)
+app.use('/api/follow-ups', followUpsRouter)
 app.use('/api/customers', customersRouter)
+app.use('/api/dashboard', dashboardRouter)
 app.use('/api/activity-logs', activityLogsRouter)
 app.use('/api/site-settings', siteSettingsRouter)
+app.use('/api/website-content', websiteContentRouter)
 app.use('/api/public', publicRouter)
 
 if (process.env.NODE_ENV !== 'test') {

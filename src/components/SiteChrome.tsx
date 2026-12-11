@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { SiteSetting } from '@/payload-types'
 import type { PublicSiteSetting } from '@/lib/travel-data'
 import { CloseIcon, MenuIcon } from './icons'
+import { SocialLinksBar, getActiveSocialLinks } from './SocialLinks'
 
 function resolveCustomLogoSrc(settings?: SiteSetting | PublicSiteSetting): string | null {
   const raw = (settings as PublicSiteSetting | undefined)?.logoUrl?.trim()
@@ -139,6 +140,7 @@ export function Header({ settings }: { settings?: SiteSetting | PublicSiteSettin
 export function Footer({ settings }: { settings: SiteSetting | PublicSiteSetting }) {
   const phoneHref = `tel:${settings.phone.replace(/[^\d+]/g, '')}`
   const customLogoSrc = resolveCustomLogoSrc(settings)
+  const activeSocialLinks = getActiveSocialLinks(settings)
   return (
     <footer className="bg-[#0c2e2b] text-white">
       <div className="mx-auto grid max-w-[1440px] gap-12 px-5 py-16 md:grid-cols-2 lg:grid-cols-4 lg:px-10">
@@ -154,6 +156,7 @@ export function Footer({ settings }: { settings: SiteSetting | PublicSiteSetting
             Personalised holidays, meaningful experiences and seamless travel arrangements designed
             around you.
           </p>
+          <SocialLinksBar links={activeSocialLinks} variant="footer" />
         </div>
         <FooterLinks
           title="Explore"
@@ -181,9 +184,6 @@ export function Footer({ settings }: { settings: SiteSetting | PublicSiteSetting
             <a href={phoneHref}>{settings.phone}</a>
             <a href={`mailto:${settings.email}`}>{settings.email}</a>
             <p>{settings.address}</p>
-            <a href="https://instagram.com/escapde.planners" target="_blank" rel="noreferrer">
-              {settings.instagram}
-            </a>
           </div>
         </div>
       </div>

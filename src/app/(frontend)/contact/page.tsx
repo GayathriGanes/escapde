@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import { EnquiryForm } from '@/components/EnquiryForm'
 import { PageHero } from '@/components/PageHero'
+import { SocialLinksBar, getActiveSocialLinks } from '@/components/SocialLinks'
 import { getSiteSettings } from '@/lib/travel-data'
 export const metadata: Metadata = { title: 'Contact Us' }
 export default async function Page() {
   const settings = await getSiteSettings()
+  const activeSocialLinks = getActiveSocialLinks(settings)
   return (
     <main>
       <PageHero
@@ -28,11 +30,12 @@ export default async function Page() {
                 label="Business hours"
                 value={settings.businessHours || 'Contact us to confirm current business hours.'}
               />
-              <Contact
-                label="Instagram"
-                value={settings.instagram}
-                href="https://instagram.com/escapde.planners"
-              />
+              {activeSocialLinks.length > 0 && (
+                <div className="border-b border-[#173d3820] pb-5">
+                  <p className="eyebrow">Social media</p>
+                  <SocialLinksBar links={activeSocialLinks} variant="contact" />
+                </div>
+              )}
             </div>
           </div>
           <div className="rounded-[1.5rem] bg-white p-7 shadow-sm md:p-10">

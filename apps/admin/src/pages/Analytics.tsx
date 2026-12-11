@@ -1,19 +1,23 @@
 import React from 'react';
 import {
-  BarChart3,
   TrendingUp,
-  MapPin,
   Compass,
-  PieChart,
-  Calendar,
   Users,
   Award,
-  ArrowUpRight,
+  Info,
 } from 'lucide-react';
 import { StatCard } from '../components/ui/StatCard';
-import { Badge } from '../components/ui/Badge';
+import { ENABLE_QUOTATIONS } from '../config/features';
+import { useAdminStats } from '../context/AdminStatsContext';
 
 export const Analytics: React.FC = () => {
+  const { summary, loading } = useAdminStats();
+  const destTotal = summary?.destinations.total ?? 0;
+  const domesticCount = summary?.destinations.domestic ?? 0;
+  const internationalCount = summary?.destinations.international ?? 0;
+  const domesticPct = destTotal > 0 ? Math.round((domesticCount / destTotal) * 100) : 0;
+  const internationalPct = destTotal > 0 ? 100 - domesticPct : 0;
+
   return (
     <div className="space-y-6 text-[#29271F]">
       {/* Header bar */}
@@ -23,53 +27,74 @@ export const Analytics: React.FC = () => {
             <h2 className="text-xl font-bold text-[#29271F] font-display">
               Travel Portfolio & Demand Analytics
             </h2>
-            <span className="rounded bg-[#EAF0D8] px-2 py-0.5 text-xs font-semibold text-[#3C451F] border border-[#D4DFB1]">
-              Operational Insights
+            <span className="rounded bg-[#FAF3E4] px-2 py-0.5 text-xs font-semibold text-[#82520F] border border-[#E8CDA9]">
+              Partial Live Data • Sample Charts Marked
             </span>
           </div>
           <p className="text-xs text-[#746B60] mt-0.5">
-            Destination popularity indices, travel type distribution, inquiry conversion ratios and seasonal demand.
+            Live portfolio distribution alongside clearly labeled illustrative demand previews.
           </p>
         </div>
       </div>
 
+      <div className="flex items-start gap-2.5 rounded-2xl border border-[#E8CDA9] bg-[#FAF3E4]/70 px-4 py-3 text-xs text-[#6B4610]">
+        <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#82520F]" />
+        <p>
+          <span className="font-semibold">Live vs. Sample Notice:</span> Portfolio Distribution is loaded live from PostgreSQL. Cards and charts badged as <span className="font-semibold">Sample Data</span> display illustrative placeholder benchmarks, not live enquiry or booking transactions.
+        </p>
+      </div>
+
       {/* Top metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div
+        className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${
+          ENABLE_QUOTATIONS ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+        }`}
+      >
         <StatCard
           title="Portfolio Distribution"
-          value="50% / 50%"
-          subtitle="6 Domestic / 6 Int."
+          value={loading && !summary ? '...' : `${domesticPct}% / ${internationalPct}%`}
+          subtitle={
+            loading && !summary
+              ? 'Loading...'
+              : `${domesticCount} Domestic / ${internationalCount} Int.`
+          }
           icon={Compass}
           accentColor="bronze"
           isSample={false}
-          trend={{ value: '12 Total', isPositive: true, label: 'Balanced offerings' }}
+          trend={{
+            value: loading && !summary ? '—' : `${destTotal} Total`,
+            isPositive: true,
+            label: 'Live PostgreSQL portfolio',
+          }}
         />
-        <StatCard
-          title="Average Quote Value"
-          value="₹3,67,540"
-          subtitle="Itemized Estimates"
-          icon={TrendingUp}
-          accentColor="olive"
-          isSample={true}
-          trend={{ value: '+14.2%', isPositive: true, label: 'High-value rail/villas' }}
-        />
+        {ENABLE_QUOTATIONS && (
+          <StatCard
+            title="Average Quote Value"
+            value="₹3,67,540"
+            subtitle="Illustrative estimate"
+            icon={TrendingUp}
+            accentColor="olive"
+            isSample={true}
+            trend={{ value: 'Sample figure', isPositive: false, label: 'Not live transactional data' }}
+          />
+        )}
         <StatCard
           title="Lead Conversion Rate"
           value="68.5%"
-          subtitle="Enquiry to Proposal"
+          subtitle="Illustrative benchmark"
           icon={Award}
           accentColor="teal"
           isSample={true}
-          trend={{ value: 'Above benchmark', isPositive: true, label: 'Bespoke consultation' }}
+          trend={{ value: 'Sample figure', isPositive: false, label: 'Illustrative preview only' }}
         />
         <StatCard
           title="Client Repeat Ratio"
           value="42.0%"
-          subtitle="Past Travelers"
+          subtitle="Illustrative benchmark"
           icon={Users}
           accentColor="amber"
           isSample={true}
-          trend={{ value: 'Strong retention', isPositive: true, label: 'South India clientele' }}
+          trend={{ value: 'Sample figure', isPositive: false, label: 'Illustrative preview only' }}
         />
       </div>
 
@@ -82,10 +107,10 @@ export const Analytics: React.FC = () => {
               <h3 className="text-sm font-bold text-[#29271F] font-display">
                 Top Requested Destinations (Enquiry Share)
               </h3>
-              <p className="text-xs text-[#746B60]">Share of customer travel requests</p>
+              <p className="text-xs text-[#746B60]">Illustrative share preview (not connected to live enquiries)</p>
             </div>
-            <span className="rounded bg-[#F2EEE7] px-2 py-0.5 text-[10px] text-[#746B60] border border-[#DDD6CB]">
-              Chart A • Journey Bronze
+            <span className="rounded bg-[#FAF3E4] px-2 py-0.5 text-[10px] font-semibold text-[#82520F] border border-[#E8CDA9]">
+              Sample Data
             </span>
           </div>
 
@@ -149,10 +174,10 @@ export const Analytics: React.FC = () => {
               <h3 className="text-sm font-bold text-[#29271F] font-display">
                 Travel Style & Collection Demand
               </h3>
-              <p className="text-xs text-[#746B60]">Preference breakdown across traveler demographics</p>
+              <p className="text-xs text-[#746B60]">Illustrative preference breakdown (not connected to live bookings)</p>
             </div>
-            <span className="rounded bg-[#F2EEE7] px-2 py-0.5 text-[10px] text-[#746B60] border border-[#DDD6CB]">
-              Chart B • Botanical Olive
+            <span className="rounded bg-[#FAF3E4] px-2 py-0.5 text-[10px] font-semibold text-[#82520F] border border-[#E8CDA9]">
+              Sample Data
             </span>
           </div>
 

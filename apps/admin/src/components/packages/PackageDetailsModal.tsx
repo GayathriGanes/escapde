@@ -129,23 +129,66 @@ export const PackageDetailsModal: React.FC<PackageDetailsModalProps> = ({
             <h4 className="text-xs font-bold text-[#29271F] uppercase tracking-wider mb-2">
               Hotels & Room Categories
             </h4>
-            <div className="space-y-2">
-              {pkg.accommodation.map((acc) => (
-                <div
-                  key={acc.id}
-                  className="flex items-center justify-between rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-3"
-                >
-                  <div>
-                    <p className="font-bold text-[#29271F]">{acc.name}</p>
-                    <p className="text-[11px] text-[#746B60]">
-                      {acc.room} • {acc.category}
-                    </p>
+            {pkg.accommodation.length > 0 && (
+              <div className="space-y-2">
+                {pkg.accommodation.map((acc) => (
+                  <div
+                    key={acc.id}
+                    className="flex items-center justify-between rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-3"
+                  >
+                    <div>
+                      <p className="font-bold text-[#29271F]">{acc.name}</p>
+                      <p className="text-[11px] text-[#746B60]">
+                        {acc.room} • {acc.category}
+                      </p>
+                    </div>
+                    <span className="rounded bg-[#F2EEE7] px-2 py-1 font-bold text-[#29271F] border border-[#DDD6CB]">
+                      {acc.nights} Nights
+                    </span>
                   </div>
-                  <span className="rounded bg-[#F2EEE7] px-2 py-1 font-bold text-[#29271F] border border-[#DDD6CB]">
-                    {acc.nights} Nights
-                  </span>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Custom Sections & Section Visibility Summary */}
+        {(pkg.packageSections || []).filter((s) => s.sectionType === 'custom').length > 0 && (
+          <div className="space-y-2.5">
+            <h4 className="text-xs font-bold text-[#29271F] uppercase tracking-wider">
+              Custom Package Sections
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {(pkg.packageSections || [])
+                .filter((s) => s.sectionType === 'custom')
+                .map((sec) => (
+                  <div
+                    key={sec.id}
+                    className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#29271F]">{sec.title}</span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          sec.visible
+                            ? 'border-[#D4DFB1] bg-[#F6F8EF] text-[#505C28]'
+                            : 'border-[#E8CDA9] bg-[#FAF3E4] text-[#82520F]'
+                        }`}
+                      >
+                        {sec.visible ? 'Visible on Website' : 'Hidden on Website'}
+                      </span>
+                    </div>
+                    {sec.points.length > 0 ? (
+                      <ul className="space-y-1 text-[#514A41]">
+                        {sec.points.map((pt) => (
+                          <li key={pt.id}>• {pt.text}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[11px] text-[#746B60] italic">No points added.</p>
+                    )}
+                  </div>
+                ))}
             </div>
           </div>
         )}

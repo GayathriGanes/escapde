@@ -20,6 +20,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { ENABLE_QUOTATIONS } from '../../config/features';
+import { useAdminStats } from '../../context/AdminStatsContext';
+import { getPublicWebsiteBaseUrl } from '../destinations/helpers';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -41,6 +43,13 @@ interface NavGroup {
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
+  const { summary } = useAdminStats();
+
+  const destinationsCount = summary?.destinations.total;
+  const packagesCount = summary?.packages.total;
+  const mediaCount = summary?.media.total;
+  const newEnquiriesCount = summary?.enquiries.newCount ?? 0;
+  const pendingFollowUpsCount = summary?.followUps.pending ?? 0;
 
   const navGroups: NavGroup[] = [
     {
@@ -52,21 +61,46 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     {
       group: 'TRAVEL PORTFOLIO',
       items: [
-        { name: 'Destinations', path: '/destinations', icon: MapPin, count: 12 },
-        { name: 'Travel Packages', path: '/packages', icon: Package, count: 6 },
+        {
+          name: 'Destinations',
+          path: '/destinations',
+          icon: MapPin,
+          ...(destinationsCount !== undefined ? { count: destinationsCount } : {}),
+        },
+        {
+          name: 'Travel Packages',
+          path: '/packages',
+          icon: Package,
+          ...(packagesCount !== undefined ? { count: packagesCount } : {}),
+        },
         { name: 'Itineraries', path: '/itineraries', icon: CalendarDays },
-        { name: 'Media Library', path: '/media', icon: ImageIcon, count: 8 },
+        {
+          name: 'Media Library',
+          path: '/media',
+          icon: ImageIcon,
+          ...(mediaCount !== undefined ? { count: mediaCount } : {}),
+        },
       ],
     },
     {
       group: 'ENQUIRIES & CLIENTS',
       items: [
-        { name: 'Enquiries', path: '/enquiries', icon: MessageSquare, badge: '5' },
+        {
+          name: 'Enquiries',
+          path: '/enquiries',
+          icon: MessageSquare,
+          ...(newEnquiriesCount > 0 ? { badge: String(newEnquiriesCount) } : {}),
+        },
         ...(ENABLE_QUOTATIONS
-          ? [{ name: 'Quotations', path: '/quotations', icon: FileText, badge: '2' }]
+          ? [{ name: 'Quotations', path: '/quotations', icon: FileText }]
           : []),
         { name: 'Customers', path: '/customers', icon: Users },
-        { name: 'Follow-ups', path: '/follow-ups', icon: Clock, badge: '4' },
+        {
+          name: 'Follow-ups',
+          path: '/follow-ups',
+          icon: Clock,
+          ...(pendingFollowUpsCount > 0 ? { badge: String(pendingFollowUpsCount) } : {}),
+        },
       ],
     },
     {
@@ -177,7 +211,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           {/* Quick link to live public website */}
           <div className="pt-2">
             <a
-              href="http://localhost:3000"
+              href={getPublicWebsiteBaseUrl()}
               target="_blank"
               rel="noreferrer"
               className="flex items-center justify-between rounded-lg border border-[#3C451F] bg-[#232813]/80 px-3 py-2.5 text-xs text-[#DDD6CB] hover:bg-[#3C451F] hover:text-[#FFFDFC] transition-colors"
