@@ -163,7 +163,7 @@ export const MediaPickerModal: React.FC<MediaPickerModalProps> = ({
                     onSelect(item)
                     onClose()
                   }}
-                  className={`group text-left rounded-xl border overflow-hidden transition-all ${
+                  className={`group min-w-0 text-left rounded-xl border overflow-hidden transition-all ${
                     selected
                       ? 'border-[#915C27] ring-2 ring-[#915C27]/25 bg-[#FBF6EF]'
                       : 'border-[#DDD6CB] bg-[#FFFDFC] hover:border-[#915C27]'

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
   CheckCircle2,
@@ -154,13 +155,18 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
   const hasUnsavedChanges = currentSnapshot !== savedSnapshot
   const isBusy = savingMode !== 'idle'
 
-  // Auto-size title and subtitle textareas smoothly
+  // Keep textareas synced on resize/font changes without blocking wrapped placeholders
   useEffect(() => {
-    for (const el of [titleInputRef.current, subtitleInputRef.current]) {
-      if (!el) continue
-      el.style.height = 'auto'
-      el.style.height = `${el.scrollHeight}px`
+    const syncHeights = () => {
+      for (const el of [titleInputRef.current, subtitleInputRef.current]) {
+        if (!el) continue
+        el.style.height = 'auto'
+        el.style.height = `${el.scrollHeight}px`
+      }
     }
+    syncHeights()
+    window.addEventListener('resize', syncHeights)
+    return () => window.removeEventListener('resize', syncHeights)
   }, [form.title, form.subtitle])
 
   // Browser navigation / tab close guard when unsaved edits exist
@@ -347,31 +353,37 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
     ? new Date(lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : null
 
-  return (
+  const titlePlaceholder = isJournal
+    ? 'Give your journal article a headline...'
+    : 'Give your Travelogram story a title...'
+  const subtitlePlaceholder =
+    'Add an optional subtitle or introduction to set the scene...'
+
+  const studioContent = (
     <div
-      className="fixed inset-0 z-40 flex flex-col bg-[#F5F1E8] text-[#29271F]"
+      className="fixed inset-0 z-[60] flex flex-col bg-[#F5F1E8] text-[#29271F] overflow-hidden"
       role="region"
       aria-label={`${singularName} Full-Screen Writing Studio`}
     >
       {/* Top Studio Header Bar */}
-      <header className="shrink-0 border-b border-[#DDD6CB] bg-[#FFFDFC] px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="shrink-0 border-b border-[#DDD6CB] bg-[#FFFDFC] px-3 sm:px-6 py-2.5 min-h-16 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 basis-auto">
           <button
             type="button"
             onClick={handleRequestClose}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Back to {moduleName}</span>
-            <span className="sm:hidden">Back</span>
+            <span className="hidden md:inline">Back to {moduleName}</span>
+            <span className="md:hidden">Back</span>
           </button>
 
-          <div className="h-5 w-px bg-[#E5DEC9] hidden sm:block" />
+          <div className="h-5 w-px bg-[#E5DEC9] hidden sm:block shrink-0" />
 
           {/* Status & Autosave Readout */}
-          <div className="flex flex-wrap items-center gap-2 min-w-0 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 text-xs">
             <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+              className={`inline-flex items-center shrink-0 rounded-full px-2 sm:px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                 form.status === 'PUBLISHED'
                   ? 'bg-[#EAF0D8] text-[#3C451F] border border-[#D4DFB1]'
                   : 'bg-[#FAF3E4] text-[#82520F] border border-[#E8CDA9]'
@@ -381,36 +393,37 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
             </span>
 
             {savingMode === 'autosaving' || savingMode === 'saving' || savingMode === 'publishing' ? (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#915C27]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#915C27] min-w-0">
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                <span className="truncate">
                   {savingMode === 'autosaving'
-                    ? 'Auto-saving draft...'
+                    ? 'Auto-saving...'
                     : savingMode === 'publishing'
                       ? 'Publishing...'
-                      : 'Saving draft...'}
+                      : 'Saving...'}
                 </span>
               </span>
             ) : hasUnsavedChanges ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#82520F] truncate">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#82520F] min-w-0">
                 <Clock className="h-3 w-3 shrink-0" />
-                <span className="truncate">
+                <span className="hidden sm:inline truncate">
                   {form.status === 'PUBLISHED'
                     ? 'Unsaved edits — click Update to publish'
-                    : 'Unsaved changes (auto-saves shortly)'}
+                    : 'Unsaved changes'}
                 </span>
+                <span className="sm:hidden truncate">Unsaved</span>
               </span>
             ) : lastSavedAt ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-[#505C28] truncate">
+              <span className="inline-flex items-center gap-1 text-[11px] text-[#505C28] min-w-0">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">
                   {form.status === 'PUBLISHED'
-                    ? `Published & saved${formattedTime ? ` • ${formattedTime}` : ''}`
-                    : `Draft saved${formattedTime ? ` at ${formattedTime}` : ''}`}
+                    ? `Saved${formattedTime ? ` • ${formattedTime}` : ''}`
+                    : `Saved${formattedTime ? ` ${formattedTime}` : ''}`}
                 </span>
               </span>
             ) : (
-              <span className="text-[11px] text-[#746B60] hidden md:inline">
+              <span className="text-[11px] text-[#746B60] hidden xl:inline truncate">
                 Start typing a headline to enable auto-save
               </span>
             )}
@@ -418,28 +431,28 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
         </div>
 
         {/* Right Toolbar Actions */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 shrink-0 max-w-full">
           <button
             type="button"
             onClick={() => setSettingsOpen((prev) => !prev)}
             aria-expanded={settingsOpen}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors ${
               settingsOpen
                 ? 'border-[#915C27] bg-[#FBF6EF] text-[#915C27]'
                 : 'border-[#DDD6CB] bg-[#FFFDFC] text-[#29271F] hover:bg-[#F2EEE7]'
             }`}
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Article Settings</span>
-            <span className="md:hidden">Settings</span>
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden lg:inline">Article Settings</span>
+            <span className="lg:hidden">Settings</span>
           </button>
 
           <button
             type="button"
             onClick={() => onOpenPreview(form)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3 py-1.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors"
           >
-            <Eye className="h-3.5 w-3.5 text-[#915C27]" />
+            <Eye className="h-3.5 w-3.5 text-[#915C27] shrink-0" />
             <span className="hidden sm:inline">Preview</span>
           </button>
 
@@ -448,9 +461,10 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
               type="button"
               disabled={isBusy}
               onClick={() => persistToBackend('DRAFT')}
-              className="rounded-xl border border-[#8E8476] bg-[#FAF8F4] px-3.5 py-1.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] disabled:opacity-50 transition-colors"
+              className="rounded-xl border border-[#8E8476] bg-[#FAF8F4] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] disabled:opacity-50 transition-colors"
             >
-              Save Draft
+              <span className="hidden sm:inline">Save Draft</span>
+              <span className="sm:hidden">Save</span>
             </button>
           )}
 
@@ -459,9 +473,9 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
               type="button"
               disabled={isBusy}
               onClick={() => persistToBackend('PUBLISHED')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#74481E] disabled:opacity-50 transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-3 sm:px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#74481E] disabled:opacity-50 transition-colors shadow-xs"
             >
-              <Send className="h-3.5 w-3.5" />
+              <Send className="h-3.5 w-3.5 shrink-0" />
               <span>{form.status === 'PUBLISHED' ? 'Update' : 'Publish'}</span>
             </button>
           )}
@@ -483,30 +497,30 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
         </div>
       )}
 
-      {/* Main Workspace Area: Spacious Canvas + Optional Collapsible Settings Side Panel */}
-      <div className="flex-1 flex overflow-hidden">
+      {/* Main Workspace Area: Spacious Canvas + Responsive Collapsible Settings Panel */}
+      <div className="relative flex-1 flex min-w-0 min-h-0 overflow-hidden">
         {/* Scrollable Central Writing Canvas */}
-        <div className="flex-1 overflow-y-auto px-3 py-5 sm:px-8 sm:py-8">
-          <div className="mx-auto max-w-4xl rounded-3xl border border-[#E5DEC9] bg-[#FFFDFC] px-5 py-7 sm:px-14 sm:py-12 shadow-sm">
+        <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-2.5 py-4 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-4xl min-w-0 rounded-2xl sm:rounded-3xl border border-[#E5DEC9] bg-[#FFFDFC] px-4 py-5 sm:px-8 sm:py-9 lg:px-12 lg:py-11 xl:px-14 xl:py-12 shadow-sm">
             {/* Compact Top Metadata Strip & Cover Quick-Trigger */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-5">
-              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#915C27]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 sm:pb-5 min-w-0">
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.18em] sm:tracking-[0.2em] text-[#915C27]">
                 {isJournal ? 'Escapde Journal Article' : 'Travelogram Story'}
               </span>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                 {form.coverMedia?.url ? (
                   <button
                     type="button"
                     onClick={() => setCoverPickerOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#D4DFB1] bg-[#F6F8EF] px-3 py-1 text-[11px] font-semibold text-[#505C28] hover:bg-[#EAF0D8] transition-colors"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#D4DFB1] bg-[#F6F8EF] px-3 py-1 text-[11px] font-semibold text-[#505C28] hover:bg-[#EAF0D8] transition-colors max-w-full min-w-0"
                   >
                     {coverIsVideo ? (
-                      <Film className="h-3 w-3" />
+                      <Film className="h-3 w-3 shrink-0" />
                     ) : (
-                      <ImageIcon className="h-3 w-3" />
+                      <ImageIcon className="h-3 w-3 shrink-0" />
                     )}
-                    <span className="max-w-[180px] truncate">
+                    <span className="max-w-[150px] sm:max-w-[200px] truncate">
                       Cover: {form.coverMedia.filename}
                     </span>
                   </button>
@@ -516,7 +530,7 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
                     onClick={() => setCoverPickerOpen(true)}
                     className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-[#C7BFAF] bg-[#FAF8F4] px-3 py-1 text-[11px] font-semibold text-[#514A41] hover:border-[#915C27] hover:text-[#915C27] transition-colors"
                   >
-                    <ImageIcon className="h-3 w-3" />
+                    <ImageIcon className="h-3 w-3 shrink-0" />
                     <span>Add Cover Image / Video</span>
                   </button>
                 )}
@@ -544,36 +558,48 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
               </div>
             )}
 
-            {/* Headline & Optional Subtitle */}
-            <div className="border-b border-[#E8E2D8] pb-6 mb-6 space-y-3">
-              <textarea
-                ref={titleInputRef}
-                rows={1}
-                value={form.title}
-                onChange={(e) => handleTitleChange(e.target.value)}
-                aria-label="Article title"
-                placeholder={
-                  isJournal
-                    ? 'Give your journal article a headline...'
-                    : 'Give your Travelogram story a title...'
-                }
-                className="w-full resize-none overflow-hidden bg-transparent font-display text-3xl sm:text-5xl font-bold leading-[1.08] tracking-tight text-[#153b36] placeholder:text-[#B8B0A4] focus:outline-none"
-              />
+            {/* Headline & Optional Subtitle (CSS grid overlay prevents multi-line placeholder clipping) */}
+            <div className="border-b border-[#E8E2D8] pb-5 sm:pb-6 mb-5 sm:mb-6 space-y-2.5 sm:space-y-3 min-w-0">
+              <div className="grid min-w-0">
+                <span
+                  aria-hidden="true"
+                  className="col-start-1 row-start-1 invisible pointer-events-none whitespace-pre-wrap break-words font-display text-2xl sm:text-4xl lg:text-5xl font-bold leading-[1.15] tracking-tight"
+                >
+                  {(form.title || titlePlaceholder) + ' '}
+                </span>
+                <textarea
+                  ref={titleInputRef}
+                  rows={1}
+                  value={form.title}
+                  onChange={(e) => handleTitleChange(e.target.value)}
+                  aria-label="Article title"
+                  placeholder={titlePlaceholder}
+                  className="col-start-1 row-start-1 w-full min-w-0 break-words resize-none overflow-hidden bg-transparent font-display text-2xl sm:text-4xl lg:text-5xl font-bold leading-[1.15] tracking-tight text-[#153b36] placeholder:text-[#B8B0A4] focus:outline-none"
+                />
+              </div>
 
-              <textarea
-                ref={subtitleInputRef}
-                rows={1}
-                value={form.subtitle}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    subtitle: e.target.value,
-                  }))
-                }
-                aria-label="Article subtitle or introduction"
-                placeholder="Add an optional subtitle or introduction to set the scene..."
-                className="w-full resize-none overflow-hidden bg-transparent text-base sm:text-xl leading-relaxed text-[#5e6d69] placeholder:text-[#B8B0A4] focus:outline-none"
-              />
+              <div className="grid min-w-0">
+                <span
+                  aria-hidden="true"
+                  className="col-start-1 row-start-1 invisible pointer-events-none whitespace-pre-wrap break-words text-base sm:text-lg lg:text-xl leading-relaxed"
+                >
+                  {(form.subtitle || subtitlePlaceholder) + ' '}
+                </span>
+                <textarea
+                  ref={subtitleInputRef}
+                  rows={1}
+                  value={form.subtitle}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      subtitle: e.target.value,
+                    }))
+                  }
+                  aria-label="Article subtitle or introduction"
+                  placeholder={subtitlePlaceholder}
+                  className="col-start-1 row-start-1 w-full min-w-0 break-words resize-none overflow-hidden bg-transparent text-base sm:text-lg lg:text-xl leading-relaxed text-[#5e6d69] placeholder:text-[#B8B0A4] focus:outline-none"
+                />
+              </div>
             </div>
 
             {/* Word / LinkedIn Style Article Body Editor */}
@@ -592,11 +618,20 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Separate Collapsible Article Settings Panel */}
+        {/* Mobile/Tablet Backdrop for Collapsible Article Settings Drawer */}
+        {settingsOpen && (
+          <div
+            onClick={() => setSettingsOpen(false)}
+            aria-hidden="true"
+            className="fixed inset-0 z-40 bg-[#29271F]/40 backdrop-blur-xs lg:hidden"
+          />
+        )}
+
+        {/* Separate Collapsible Article Settings Panel (Drawer below 1024px, Docked Side Panel at >= 1024px) */}
         {settingsOpen && (
           <aside
             aria-label="Article Settings"
-            className="w-full sm:w-[380px] shrink-0 border-l border-[#DDD6CB] bg-[#FAF8F4] overflow-y-auto p-5 space-y-5 shadow-inner"
+            className="fixed inset-y-0 right-0 z-50 w-full max-w-[92vw] sm:max-w-[390px] lg:static lg:z-auto lg:w-[340px] xl:w-[380px] shrink-0 border-l border-[#DDD6CB] bg-[#FAF8F4] overflow-y-auto overflow-x-hidden p-4 sm:p-5 space-y-5 shadow-2xl lg:shadow-inner"
           >
             <div className="flex items-center justify-between border-b border-[#E5DEC9] pb-3">
               <div>
@@ -725,8 +760,8 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
                 <span className="text-[11px] font-bold uppercase tracking-wide text-[#746B60]">
                   URL Slug *
                 </span>
-                <div className="flex items-center rounded-xl border border-[#8E8476] bg-[#FFFDFC] overflow-hidden">
-                  <span className="bg-[#FAF8F4] border-r border-[#DDD6CB] px-2 py-2 text-[10px] font-mono text-[#746B60] shrink-0">
+                <div className="flex items-center rounded-xl border border-[#8E8476] bg-[#FFFDFC] overflow-hidden min-w-0">
+                  <span className="bg-[#FAF8F4] border-r border-[#DDD6CB] px-2 py-2 text-[10px] font-mono text-[#746B60] shrink-0 max-w-[115px] truncate">
                     {publicBasePath}/
                   </span>
                   <input
@@ -745,11 +780,11 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
                 </div>
               </label>
 
-              <label className="block space-y-1">
+              <label className="block space-y-1 min-w-0">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-[#746B60]">
                   Optional External Link
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <input
                     type="url"
                     value={form.externalLink}
@@ -757,7 +792,7 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
                       setForm((prev) => ({ ...prev, externalLink: e.target.value }))
                     }
                     placeholder="https://..."
-                    className="flex-1 rounded-xl border border-[#8E8476] bg-[#FFFDFC] px-3 py-2 text-xs text-[#29271F]"
+                    className="min-w-0 flex-1 rounded-xl border border-[#8E8476] bg-[#FFFDFC] px-3 py-2 text-xs text-[#29271F]"
                   />
                   {form.externalLink && isValidExternalHttpUrl(form.externalLink) && (
                     <a
@@ -765,7 +800,7 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
                       target="_blank"
                       rel="noreferrer"
                       title="Open link"
-                      className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-2 text-[#915C27] hover:bg-[#F2EEE7]"
+                      className="shrink-0 rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-2 text-[#915C27] hover:bg-[#F2EEE7]"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
@@ -867,4 +902,8 @@ export const EditorialWorkspace: React.FC<EditorialWorkspaceProps> = ({
       />
     </div>
   )
+
+  return typeof document !== 'undefined'
+    ? createPortal(studioContent, document.body)
+    : studioContent
 }

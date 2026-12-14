@@ -53,22 +53,26 @@ function FigureImageNodeView({ node, updateAttributes, deleteNode, editor }: Rea
 
   return (
     <NodeViewWrapper className="my-5" contentEditable={false}>
-      <div
-        style={{ maxWidth: width }}
-        className={`group relative rounded-2xl border border-[#DDD6CB] bg-[#FAF8F4] p-2.5 transition-all ${alignMarginClass}`}
-      >
-        <img
-          src={src}
-          alt={alt}
-          className="w-full max-h-[460px] rounded-xl object-cover bg-[#F2EEE7]"
-        />
+      <div className="rounded-2xl border border-[#DDD6CB] bg-[#FAF8F4] p-2.5 max-w-full overflow-hidden">
+        <div
+          style={{ maxWidth: width }}
+          className={`max-w-full transition-all ${alignMarginClass}`}
+        >
+          <img
+            src={src}
+            alt={alt}
+            className="w-full max-h-[460px] rounded-xl object-cover bg-[#F2EEE7]"
+          />
 
-        {caption && !editingMeta && (
-          <p className="mt-2 px-1 text-center text-xs italic text-[#746B60]">{caption}</p>
-        )}
+          {caption && !editingMeta && (
+            <p className="mt-2 px-1 text-center text-xs italic text-[#746B60] break-words">
+              {caption}
+            </p>
+          )}
+        </div>
 
         {editable && !editingMeta && (
-          <div className="mt-2.5 flex flex-col gap-2 border-t border-[#E8E2D8] pt-2.5 text-[11px]">
+          <div className="mt-2.5 flex flex-col gap-2 border-t border-[#E8E2D8] pt-2.5 text-[11px] w-full min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1">
                 <span className="text-[10px] font-semibold uppercase tracking-wide text-[#746B60] mr-1">
@@ -253,7 +257,7 @@ function MediaVideoNodeView({ node, updateAttributes, deleteNode, editor }: Reac
         )}
 
         {editable && !editingCaption && (
-          <div className="mt-2 flex items-center justify-between border-t border-[#E8E2D8] pt-2 text-[11px]">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#E8E2D8] pt-2 text-[11px]">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-[#746B60]">
               {kind === 'embed' ? 'Embedded Video' : 'Uploaded Video'}
             </span>

@@ -102,9 +102,18 @@
 }
 
 .rich-text-editor-document .ProseMirror {
-  font-size: 1.0625rem;
-  line-height: 1.8;
+  font-size: 1rem;
+  line-height: 1.75;
   color: #29271f;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .rich-text-editor-document .ProseMirror {
+    font-size: 1.0625rem;
+    line-height: 1.8;
+  }
 }
 
 .rich-text-editor-document .ProseMirror p {
@@ -112,16 +121,16 @@
 }
 
 .rich-text-editor-document .ProseMirror h2 {
-  font-size: 1.95rem;
+  font-size: clamp(1.4rem, 3.2vw, 1.95rem);
   line-height: 1.2;
-  margin-top: 1.6rem;
+  margin-top: 1.5rem;
   margin-bottom: 0.65rem;
 }
 
 .rich-text-editor-document .ProseMirror h3 {
-  font-size: 1.5rem;
+  font-size: clamp(1.18rem, 2.5vw, 1.5rem);
   line-height: 1.25;
-  margin-top: 1.3rem;
+  margin-top: 1.25rem;
   margin-bottom: 0.5rem;
 }
 
@@ -255,6 +264,14 @@
 
 .rich-text-content figure[data-align='full'] {
   width: 100%;
+}
+
+@media (max-width: 639px) {
+  .rich-text-content figure[data-align='left'],
+  .rich-text-content figure[data-align='center'],
+  .rich-text-content figure[data-align='right'] {
+    max-width: 100%;
+  }
 }
 
 .rich-text-content figure video {

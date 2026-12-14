@@ -331,8 +331,8 @@ export function RichTextEditor({
     <div
       className={
         isDocumentMode
-          ? `rich-text-editor rich-text-editor-document bg-transparent ${disabled ? 'opacity-70' : ''}`
-          : `rich-text-editor rounded-xl border border-[#8E8476] bg-[#FFFDFC] overflow-hidden focus-within:border-[#915C27] focus-within:ring-2 focus-within:ring-[#915C27]/15 ${
+          ? `rich-text-editor rich-text-editor-document min-w-0 max-w-full bg-transparent ${disabled ? 'opacity-70' : ''}`
+          : `rich-text-editor min-w-0 max-w-full rounded-xl border border-[#8E8476] bg-[#FFFDFC] overflow-hidden focus-within:border-[#915C27] focus-within:ring-2 focus-within:ring-[#915C27]/15 ${
               disabled ? 'opacity-70 bg-[#FAF8F4]' : ''
             }`
       }
@@ -341,8 +341,8 @@ export function RichTextEditor({
       <div
         className={
           isDocumentMode
-            ? 'sticky top-0 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-[#E5DEC9] bg-[#FAF8F4]/95 px-3 py-2 shadow-xs backdrop-blur-md'
-            : 'flex flex-wrap items-center gap-1 border-b border-[#E5DEC9] bg-[#FAF8F4] px-2 py-1.5'
+            ? 'sticky top-0 sm:top-2 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-[#E5DEC9] bg-[#FAF8F4]/95 px-2 sm:px-3 py-2 shadow-xs backdrop-blur-md max-w-full'
+            : 'flex flex-wrap items-center gap-1 border-b border-[#E5DEC9] bg-[#FAF8F4] px-2 py-1.5 max-w-full'
         }
       >
         <select
@@ -565,7 +565,7 @@ export function RichTextEditor({
 
       {/* Inline Hyperlink Popover */}
       {linkPopoverOpen && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#E5DEC9] bg-[#FBF6EF] px-2.5 py-2">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#E5DEC9] bg-[#FBF6EF] px-2.5 py-2 mt-1.5 rounded-xl">
           <input
             type="url"
             value={linkUrlInput}
@@ -581,7 +581,7 @@ export function RichTextEditor({
               }
             }}
             placeholder="https://example.com"
-            className="flex-1 min-w-[180px] h-7 rounded-md border border-[#8E8476] bg-[#FFFDFC] px-2.5 text-xs text-[#29271F]"
+            className="w-full sm:w-auto sm:flex-1 min-w-0 h-8 rounded-md border border-[#8E8476] bg-[#FFFDFC] px-2.5 text-xs text-[#29271F]"
             autoFocus
           />
           <button
@@ -612,14 +612,14 @@ export function RichTextEditor({
 
       {/* Editable Content Area */}
       <div
-        className={`relative ${
-          isDocumentMode ? 'pt-6 pb-20 px-1' : compact ? 'px-2.5 py-2' : 'px-3 py-2.5'
+        className={`relative min-w-0 max-w-full ${
+          isDocumentMode ? 'pt-5 sm:pt-6 pb-16 sm:pb-20 px-0.5 sm:px-1' : compact ? 'px-2.5 py-2' : 'px-3 py-2.5'
         }`}
       >
         {editor.isEmpty && (
           <p
-            className={`pointer-events-none select-none absolute text-[#8E8476] truncate ${
-              isDocumentMode ? 'left-1 top-6 right-1 text-base' : 'left-3 top-2.5 right-3 text-xs'
+            className={`pointer-events-none select-none absolute text-[#8E8476] line-clamp-3 pr-2 leading-relaxed ${
+              isDocumentMode ? 'left-0.5 sm:left-1 top-5 sm:top-6 right-1 text-sm sm:text-base' : 'left-3 top-2.5 right-3 text-xs'
             }`}
           >
             {placeholder}
