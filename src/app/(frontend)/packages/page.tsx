@@ -8,7 +8,13 @@ export const metadata: Metadata = {
   description:
     'Filter illustrative travel packages by destination, budget, duration, experience and stay style.',
 }
-export default async function PackagesPage() {
+export default async function PackagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ collection?: string; experience?: string }>
+}) {
+  const resolvedSearchParams = await searchParams
+  const initialCollection = resolvedSearchParams.collection ?? resolvedSearchParams.experience ?? ''
   return (
     <main>
       <PageHero
@@ -18,7 +24,7 @@ export default async function PackagesPage() {
       />
       <section className="section-shell">
         <div className="mx-auto max-w-[1440px]">
-          <PackageExplorer packages={await getPackages()} />
+          <PackageExplorer packages={await getPackages()} initialCollection={initialCollection} />
         </div>
       </section>
     </main>

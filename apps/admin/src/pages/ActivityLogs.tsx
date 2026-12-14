@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Download,
   Search,
   RefreshCw,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { activityLogsApi, type ApiActivityLog } from '../lib/api';
 
 export const ActivityLogs: React.FC = () => {
+  const { hasPermission } = useAuth();
+  const canExport = hasPermission('activity_logs', 'export');
   const [logs, setLogs] = useState<ApiActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -49,14 +53,25 @@ export const ActivityLogs: React.FC = () => {
             Immutable log of all Super Admin actions, schema migrations, and operational events.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={loadLogs}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3.5 py-2 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {canExport && (
+            <a
+              href={activityLogsApi.exportUrl}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3.5 py-2 text-xs font-semibold text-[#514A41] hover:bg-[#F2EEE7]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export CSV</span>
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={loadLogs}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3.5 py-2 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Search */}

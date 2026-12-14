@@ -1,8 +1,15 @@
 import { Router, type IRouter } from 'express'
-import { EnquiryStatus, EnquiryType, Prisma, PublishingStatus } from '@prisma/client'
+import {
+  EditorialChannel,
+  EnquiryStatus,
+  EnquiryType,
+  Prisma,
+  PublishingStatus,
+} from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
+import { serializeEditorialPost } from '../lib/editorialPosts.js'
 import { serializeDestination, serializePackageSections } from '../lib/serializers.js'
 import { serializePublicSocialLinks } from '../lib/socialLinks.js'
 import { readAllWebsiteContent } from '../lib/websiteContent.js'
@@ -472,6 +479,84 @@ router.get('/website-content', async (_req, res) => {
   } catch (err) {
     console.error('[Public] Website content error:', err)
     res.status(500).json({ error: 'Failed to retrieve website content.' })
+  }
+})
+
+async function handlePublicEditorialList(channel: EditorialChannel) {
+  const posts = await prisma.editorialPost.findMany({
+    where: {
+      channel,
+      status: PublishingStatus.PUBLISHED,
+      visible: true,
+    },
+    include: { coverMedia: true },
+    orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+  })
+  return posts.map(serializeEditorialPost)
+}
+
+async function handlePublicEditorialDetail(channel: EditorialChannel, slug: string) {
+  const post = await prisma.editorialPost.findFirst({
+    where: {
+      channel,
+      slug,
+      status: PublishingStatus.PUBLISHED,
+      visible: true,
+    },
+    include: { coverMedia: true },
+  })
+  return post ? serializeEditorialPost(post) : null
+}
+
+router.get('/journals', async (_req, res) => {
+  try {
+    const journals = await handlePublicEditorialList(EditorialChannel.JOURNAL)
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({ journals })
+  } catch (err) {
+    console.error('[Public] Journals list error:', err)
+    res.status(500).json({ error: 'Failed to retrieve journals.' })
+  }
+})
+
+router.get('/journals/:slug', async (req, res) => {
+  try {
+    const journal = await handlePublicEditorialDetail(EditorialChannel.JOURNAL, req.params.slug)
+    if (!journal) {
+      res.status(404).json({ error: 'Journal article not found.' })
+      return
+    }
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({ journal })
+  } catch (err) {
+    console.error('[Public] Journal detail error:', err)
+    res.status(500).json({ error: 'Failed to retrieve journal article.' })
+  }
+})
+
+router.get('/travelogram', async (_req, res) => {
+  try {
+    const stories = await handlePublicEditorialList(EditorialChannel.TRAVELOGRAM)
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({ stories })
+  } catch (err) {
+    console.error('[Public] Travelogram list error:', err)
+    res.status(500).json({ error: 'Failed to retrieve Travelogram stories.' })
+  }
+})
+
+router.get('/travelogram/:slug', async (req, res) => {
+  try {
+    const story = await handlePublicEditorialDetail(EditorialChannel.TRAVELOGRAM, req.params.slug)
+    if (!story) {
+      res.status(404).json({ error: 'Travelogram story not found.' })
+      return
+    }
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({ story })
+  } catch (err) {
+    console.error('[Public] Travelogram detail error:', err)
+    res.status(500).json({ error: 'Failed to retrieve Travelogram story.' })
   }
 })
 

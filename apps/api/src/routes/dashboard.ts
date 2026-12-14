@@ -5,10 +5,10 @@ import {
   PublishingStatus,
 } from '@prisma/client'
 import { prisma } from '../lib/prisma.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requireAuthenticatedAdmin, userHasPermission } from '../middleware/auth.js'
 
 const router: IRouter = Router()
-router.use(requireSuperAdmin)
+router.use(requireAuthenticatedAdmin)
 
 const ACTIVE_ENQUIRY_STATUSES = new Set<EnquiryStatus>([
   EnquiryStatus.NEW,
@@ -19,9 +19,40 @@ const ACTIVE_ENQUIRY_STATUSES = new Set<EnquiryStatus>([
   EnquiryStatus.FOLLOW_UP,
 ])
 
-router.get('/summary', async (_req, res) => {
+router.get('/summary', async (req, res) => {
   try {
+    const actor = req.adminUser!
     const now = new Date()
+
+    const canViewDashboard = userHasPermission(actor, 'dashboard', 'view')
+    const canViewDestinations =
+      userHasPermission(actor, 'destinations', 'view') || canViewDashboard
+    const canViewPackages =
+      userHasPermission(actor, 'packages', 'view') || canViewDashboard
+    const canViewMedia =
+      userHasPermission(actor, 'media', 'view') || canViewDashboard
+    const canViewEnquiries = userHasPermission(actor, 'enquiries', 'view')
+    const canManageEnquiries = userHasPermission(actor, 'enquiries', 'manage')
+    const canViewCustomers = userHasPermission(actor, 'customers', 'view')
+    const canManageCustomers = userHasPermission(actor, 'customers', 'manage')
+    const canViewFollowUps = userHasPermission(actor, 'follow_ups', 'view')
+    const canManageFollowUps = userHasPermission(actor, 'follow_ups', 'manage')
+    const canViewActivityLogs = userHasPermission(actor, 'activity_logs', 'view')
+
+    const enquiryScopeWhere = canManageEnquiries ? {} : { assignedToId: actor.id }
+    const customerScopeWhere = canManageCustomers
+      ? {}
+      : {
+          OR: [
+            { enquiries: { some: { assignedToId: actor.id } } },
+            { followUps: { some: { assignedToId: actor.id } } },
+          ],
+        }
+    const followUpScopeWhere = canManageFollowUps
+      ? {}
+      : {
+          OR: [{ assignedToId: actor.id }, { enquiry: { assignedToId: actor.id } }],
+        }
 
     const [
       destinationGroups,
@@ -36,87 +67,107 @@ router.get('/summary', async (_req, res) => {
       activePackagesRaw,
       recentLogsRaw,
     ] = await Promise.all([
-      prisma.destination.groupBy({
-        by: ['status'],
-        _count: { status: true },
-      }),
-      prisma.destination.groupBy({
-        by: ['type'],
-        _count: { type: true },
-      }),
-      prisma.destination.count({ where: { addToHomePage: true } }),
-      prisma.package.groupBy({
-        by: ['status'],
-        _count: { status: true },
-      }),
-      prisma.media.count(),
-      prisma.enquiry.groupBy({
-        by: ['status'],
-        _count: { status: true },
-      }),
-      prisma.customer.count(),
-      prisma.followUp.findMany({
-        select: {
-          id: true,
-          title: true,
-          dueDate: true,
-          priority: true,
-          status: true,
-          notes: true,
-          enquiry: {
+      canViewDestinations
+        ? prisma.destination.groupBy({
+            by: ['status'],
+            _count: { status: true },
+          })
+        : Promise.resolve([]),
+      canViewDestinations
+        ? prisma.destination.groupBy({
+            by: ['type'],
+            _count: { type: true },
+          })
+        : Promise.resolve([]),
+      canViewDestinations
+        ? prisma.destination.count({ where: { addToHomePage: true } })
+        : Promise.resolve(0),
+      canViewPackages
+        ? prisma.package.groupBy({
+            by: ['status'],
+            _count: { status: true },
+          })
+        : Promise.resolve([]),
+      canViewMedia ? prisma.media.count() : Promise.resolve(0),
+      canViewEnquiries
+        ? prisma.enquiry.groupBy({
+            by: ['status'],
+            where: enquiryScopeWhere,
+            _count: { status: true },
+          })
+        : Promise.resolve([]),
+      canViewCustomers ? prisma.customer.count({ where: customerScopeWhere }) : Promise.resolve(0),
+      canViewFollowUps
+        ? prisma.followUp.findMany({
+            where: followUpScopeWhere,
             select: {
               id: true,
-              name: true,
-              packageName: true,
-              destination: true,
+              title: true,
+              dueDate: true,
+              priority: true,
+              status: true,
+              notes: true,
+              enquiry: {
+                select: {
+                  id: true,
+                  name: true,
+                  packageName: true,
+                  destination: true,
+                },
+              },
+              customer: {
+                select: {
+                  id: true,
+                  name: true,
+                  phone: true,
+                },
+              },
             },
-          },
-          customer: {
+            orderBy: [{ dueDate: 'asc' }],
+          })
+        : Promise.resolve([]),
+      canViewEnquiries
+        ? prisma.enquiry.findMany({
+            where: enquiryScopeWhere,
+            take: 5,
+            orderBy: { createdAt: 'desc' },
+            include: {
+              assignedTo: { select: { id: true, name: true, email: true } },
+              customer: { select: { id: true, name: true, email: true, phone: true } },
+            },
+          })
+        : Promise.resolve([]),
+      canViewPackages
+        ? prisma.package.findMany({
+            where: { status: PublishingStatus.PUBLISHED },
+            take: 4,
+            orderBy: [{ featured: 'desc' }, { updatedAt: 'desc' }],
             select: {
               id: true,
-              name: true,
-              phone: true,
+              title: true,
+              slug: true,
+              identifier: true,
+              travelType: true,
+              summary: true,
+              startingPrice: true,
+              showPrice: true,
+              days: true,
+              nights: true,
+              featured: true,
             },
-          },
-        },
-        orderBy: [{ dueDate: 'asc' }],
-      }),
-      prisma.enquiry.findMany({
-        take: 5,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          assignedTo: { select: { id: true, name: true, email: true } },
-          customer: { select: { id: true, name: true, email: true, phone: true } },
-        },
-      }),
-      prisma.package.findMany({
-        where: { status: PublishingStatus.PUBLISHED },
-        take: 4,
-        orderBy: [{ featured: 'desc' }, { updatedAt: 'desc' }],
-        select: {
-          id: true,
-          title: true,
-          slug: true,
-          identifier: true,
-          travelType: true,
-          summary: true,
-          startingPrice: true,
-          showPrice: true,
-          days: true,
-          nights: true,
-          featured: true,
-        },
-      }),
-      prisma.activityLog.findMany({
-        take: 6,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          performedBy: { select: { id: true, name: true, email: true } },
-        },
-      }),
+          })
+        : Promise.resolve([]),
+      canViewActivityLogs
+        ? prisma.activityLog.findMany({
+            take: 6,
+            orderBy: { createdAt: 'desc' },
+            include: {
+              performedBy: { select: { id: true, name: true, email: true } },
+            },
+          })
+        : Promise.resolve([]),
     ])
 
-    // Destinations breakdown
     const destByStatus: Record<PublishingStatus, number> = {
       PUBLISHED: 0,
       DRAFT: 0,
@@ -137,7 +188,6 @@ router.get('/summary', async (_req, res) => {
       }
     }
 
-    // Packages breakdown
     const pkgByStatus: Record<PublishingStatus, number> = {
       PUBLISHED: 0,
       DRAFT: 0,
@@ -149,7 +199,6 @@ router.get('/summary', async (_req, res) => {
       pkgTotal += row._count.status
     }
 
-    // Enquiries breakdown
     const enquiryByStatus: Record<EnquiryStatus, number> = {
       NEW: 0,
       ASSIGNED: 0,
@@ -170,9 +219,6 @@ router.get('/summary', async (_req, res) => {
       }
     }
 
-    // Follow-ups breakdown
-    // Pending counts all uncompleted follow-ups (PENDING + OVERDUE) requiring action.
-    // Overdue counts uncompleted follow-ups marked OVERDUE or past dueDate.
     let followUpPending = 0
     let followUpOverdue = 0
     let followUpCompleted = 0
@@ -273,7 +319,7 @@ router.get('/summary', async (_req, res) => {
         collaborationInterest: enq.collaborationInterest,
         tripDetails: enq.tripDetails,
         status: enq.status,
-        assignedTo: enq.assignedTo?.name || enq.assignedTo?.email || 'Super Admin',
+        assignedTo: enq.assignedTo?.name || enq.assignedTo?.email || 'Unassigned',
         assignedToId: enq.assignedToId,
         customerId: enq.customerId,
         customer: enq.customer,

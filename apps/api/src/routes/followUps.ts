@@ -3,10 +3,16 @@ import { FollowUpPriority, FollowUpStatus, type Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requirePermission, userHasPermission } from '../middleware/auth.js'
 
 const router: IRouter = Router()
-router.use(requireSuperAdmin)
+
+function buildFollowUpScope(userId: string, canManageAll: boolean): Prisma.FollowUpWhereInput {
+  if (canManageAll) return {}
+  return {
+    OR: [{ assignedToId: userId }, { enquiry: { assignedToId: userId } }],
+  }
+}
 
 const createFollowUpSchema = z.object({
   title: z.string().trim().min(2, 'Follow-up title is required.').max(200),
@@ -86,8 +92,10 @@ function serializeFollowUp(
   }
 }
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('follow_ups', 'view'), async (req, res) => {
   try {
+    const actor = req.adminUser!
+    const canManageAll = userHasPermission(actor, 'follow_ups', 'manage')
     const now = new Date()
     const statusFilter =
       typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : 'ALL'
@@ -96,6 +104,7 @@ router.get('/', async (req, res) => {
     const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : ''
 
     const rows = await prisma.followUp.findMany({
+      where: buildFollowUpScope(actor.id, canManageAll),
       include: {
         enquiry: {
           select: {
@@ -175,8 +184,10 @@ router.get('/', async (req, res) => {
   }
 })
 
-router.post('/', async (req, res) => {
+router.post('/', requirePermission('follow_ups', 'create'), async (req, res) => {
   try {
+    const actor = req.adminUser!
+    const canManageEnquiries = userHasPermission(actor, 'enquiries', 'manage')
     const parsed = createFollowUpSchema.safeParse(req.body)
     if (!parsed.success) {
       res.status(400).json({
@@ -198,10 +209,16 @@ router.post('/', async (req, res) => {
     if (resolvedEnquiryId) {
       const enq = await prisma.enquiry.findUnique({
         where: { id: resolvedEnquiryId },
-        select: { id: true, customerId: true },
+        select: { id: true, customerId: true, assignedToId: true },
       })
       if (!enq) {
         res.status(400).json({ error: 'Selected enquiry does not exist.' })
+        return
+      }
+      if (!canManageEnquiries && enq.assignedToId !== actor.id) {
+        res.status(403).json({
+          error: 'You can only schedule follow-ups for enquiries assigned to you.',
+        })
         return
       }
       if (!resolvedCustomerId && enq.customerId) {
@@ -279,8 +296,10 @@ router.post('/', async (req, res) => {
   }
 })
 
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', requirePermission('follow_ups', 'edit'), async (req, res) => {
   try {
+    const actor = req.adminUser!
+    const canManageAll = userHasPermission(actor, 'follow_ups', 'manage')
     const parsed = updateFollowUpSchema.safeParse(req.body)
     if (!parsed.success) {
       res.status(400).json({
@@ -289,9 +308,23 @@ router.patch('/:id', async (req, res) => {
       return
     }
 
-    const existing = await prisma.followUp.findUnique({ where: { id: req.params.id } })
+    const existing = await prisma.followUp.findUnique({
+      where: { id: req.params.id },
+      include: { enquiry: { select: { assignedToId: true } } },
+    })
     if (!existing) {
       res.status(404).json({ error: 'Follow-up not found.' })
+      return
+    }
+    if (
+      !canManageAll &&
+      existing.assignedToId !== actor.id &&
+      existing.enquiry?.assignedToId !== actor.id
+    ) {
+      res.status(403).json({
+        error: 'You can only edit follow-ups assigned to you.',
+        requiredPermission: 'follow_ups:manage',
+      })
       return
     }
 
@@ -399,11 +432,27 @@ router.patch('/:id', async (req, res) => {
   }
 })
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requirePermission('follow_ups', 'delete'), async (req, res) => {
   try {
-    const existing = await prisma.followUp.findUnique({ where: { id: req.params.id } })
+    const actor = req.adminUser!
+    const canManageAll = userHasPermission(actor, 'follow_ups', 'manage')
+    const existing = await prisma.followUp.findUnique({
+      where: { id: req.params.id },
+      include: { enquiry: { select: { assignedToId: true } } },
+    })
     if (!existing) {
       res.status(404).json({ error: 'Follow-up not found.' })
+      return
+    }
+    if (
+      !canManageAll &&
+      existing.assignedToId !== actor.id &&
+      existing.enquiry?.assignedToId !== actor.id
+    ) {
+      res.status(403).json({
+        error: 'You can only delete follow-ups assigned to you.',
+        requiredPermission: 'follow_ups:manage',
+      })
       return
     }
 

@@ -24,6 +24,7 @@ import { VisibilityToggle } from '../components/destinations/VisibilityToggle';
 import { Badge } from '../components/ui/Badge';
 import { Drawer } from '../components/ui/Drawer';
 import { useAdminStats } from '../context/AdminStatsContext';
+import { useAuth } from '../context/AuthContext';
 import {
   ApiError,
   mediaApi,
@@ -164,6 +165,11 @@ interface FaqDraft {
 
 export const WebsiteContent: React.FC = () => {
   const { refreshStats } = useAdminStats();
+  const { hasAnyPermission } = useAuth();
+  const canModifyContent = hasAnyPermission([
+    ['website_content', 'edit'],
+    ['website_content', 'publish'],
+  ]);
   const [activeTab, setActiveTab] = useState<'hero' | 'about' | 'testimonials' | 'faq'>('hero');
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -706,42 +712,44 @@ export const WebsiteContent: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {activeTab === 'about' && (
+        {canModifyContent && (
+          <div className="flex flex-wrap items-center gap-2">
+            {activeTab === 'about' && (
+              <button
+                type="button"
+                onClick={() => handlePersistAbout('draft')}
+                disabled={isSaving || loading}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#915C27] bg-[#FBF6EF] px-4 py-2 text-xs font-semibold text-[#915C27] hover:bg-[#F4E7D5] transition-colors disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" />
+                <span>Save Draft</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => handlePersistAbout('draft')}
+              onClick={handleSaveCurrentTab}
               disabled={isSaving || loading}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#915C27] bg-[#FBF6EF] px-4 py-2 text-xs font-semibold text-[#915C27] hover:bg-[#F4E7D5] transition-colors disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Save className="h-4 w-4" />
-              <span>Save Draft</span>
+              {isSaving ? (
+                <>
+                  <Upload className="h-4 w-4 animate-pulse" />
+                  <span>Saving...</span>
+                </>
+              ) : isSaved ? (
+                <>
+                  <Check className="h-4 w-4 stroke-[2.5]" />
+                  <span>Published Changes!</span>
+                </>
+              ) : (
+                <>
+                  <Save className="h-4 w-4" />
+                  <span>Save &amp; Publish</span>
+                </>
+              )}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleSaveCurrentTab}
-            disabled={isSaving || loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {isSaving ? (
-              <>
-                <Upload className="h-4 w-4 animate-pulse" />
-                <span>Saving...</span>
-              </>
-            ) : isSaved ? (
-              <>
-                <Check className="h-4 w-4 stroke-[2.5]" />
-                <span>Published Changes!</span>
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" />
-                <span>Save &amp; Publish</span>
-              </>
-            )}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {errorMessage && (

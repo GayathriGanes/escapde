@@ -323,6 +323,29 @@ export default async function PackageDetail({ params }: { params: Promise<{ slug
           })}
         </section>
       )}
+      <section
+        aria-label="Package next steps"
+        className="px-5 pb-16 pt-2 md:px-10 md:pb-24 md:pt-4"
+      >
+        <div className="mx-auto max-w-[1200px] rounded-[2rem] border border-[#173d3820] bg-[#edf1eb] px-7 py-12 text-center md:px-14 md:py-16">
+          <p className="eyebrow">Ready to plan</p>
+          <h2 className="font-display mt-4 text-4xl leading-none text-[#153b36] md:text-5xl">
+            Take the next step on {item.title}.
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[#5e6d69] md:text-base">
+            Request a tailored quotation for this package or customise the route, dates, stays and
+            experiences around your travel preferences.
+          </p>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <a href="#enquire" className="btn-primary w-full px-7 py-3.5 sm:w-auto">
+              Get Quote
+            </a>
+            <Link href="/plan-your-trip" className="btn-secondary w-full px-7 py-3.5 sm:w-auto">
+              Customise My Journey
+            </Link>
+          </div>
+        </div>
+      </section>
       <section id="enquire" className="section-shell bg-[#123a36]">
         <div className="mx-auto grid max-w-[1200px] gap-12 lg:grid-cols-[.8fr_1.2fr]">
           <div className="text-white">

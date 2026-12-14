@@ -63,6 +63,8 @@ const links = [
   ['Destinations', '/destinations'],
   ['Packages', '/packages'],
   ['Experiences', '/experiences'],
+  ['Journals', '/journals'],
+  ['Travelogram', '/travelogram'],
   ['About Us', '/about'],
   ['Travel Partners', '/travel-partners'],
 ]
@@ -82,7 +84,7 @@ export function Header({ settings }: { settings?: SiteSetting | PublicSiteSettin
             </span>
           </div>
         </Link>
-        <nav className="hidden items-center gap-7 text-sm lg:flex" aria-label="Primary navigation">
+        <nav className="hidden items-center gap-5 xl:gap-7 text-sm whitespace-nowrap lg:flex" aria-label="Primary navigation">
           {links.map(([label, href]) => (
             <Link key={href} href={href} className="transition hover:text-[#e4d8bc]">
               {label}
@@ -164,6 +166,8 @@ export function Footer({ settings }: { settings: SiteSetting | PublicSiteSetting
             ['Destinations', '/destinations'],
             ['Tour packages', '/packages'],
             ['Experiences', '/experiences'],
+            ['Escapde Journals', '/journals'],
+            ['Travelogram', '/travelogram'],
             ['Plan your trip', '/plan-your-trip'],
           ]}
         />

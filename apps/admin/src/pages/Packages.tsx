@@ -32,9 +32,15 @@ import { PackageDetailsModal } from '../components/packages/PackageDetailsModal'
 import { PackageFormDrawer } from '../components/packages/PackageFormDrawer'
 import { PackagePreviewModal } from '../components/packages/PackagePreviewModal'
 import { useAdminStats } from '../context/AdminStatsContext'
+import { useAuth } from '../context/AuthContext'
 
 export const Packages: React.FC = () => {
   const { refreshStats } = useAdminStats()
+  const { hasPermission, hasAnyPermission } = useAuth()
+  const canCreate = hasPermission('packages', 'create')
+  const canEdit = hasPermission('packages', 'edit')
+  const canPublish = hasPermission('packages', 'publish')
+  const canArchive = hasAnyPermission([['packages', 'delete'], ['packages', 'manage']])
   const [packages, setPackages] = useState<ApiPackage[]>([])
   const [allDestinations, setAllDestinations] = useState<ApiDestination[]>([])
   const [allMedia, setAllMedia] = useState<ApiMedia[]>([])
@@ -192,16 +198,18 @@ export const Packages: React.FC = () => {
             <span>Itineraries</span>
           </NavLink>
 
-          <button
-            type="button"
-            onClick={() =>
-              setDrawerState({ isOpen: true, mode: 'create', tab: 'details', pkg: null })
-            }
-            className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
-          >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span>Create Package</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() =>
+                setDrawerState({ isOpen: true, mode: 'create', tab: 'details', pkg: null })
+              }
+              className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
+            >
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+              <span>Create Package</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -359,25 +367,33 @@ export const Packages: React.FC = () => {
                       ₹{pkg.startingPrice.toLocaleString('en-IN')}
                     </td>
                     <td className="py-3 px-4">
-                      <VisibilityToggle
-                        visible={pkg.showPrice}
-                        ariaLabel={`Toggle price visibility for ${pkg.title}`}
-                        onChange={(next) => handleTogglePriceVisibility(pkg, next)}
-                      />
+                      {canEdit ? (
+                        <VisibilityToggle
+                          visible={pkg.showPrice}
+                          ariaLabel={`Toggle price visibility for ${pkg.title}`}
+                          onChange={(next) => handleTogglePriceVisibility(pkg, next)}
+                        />
+                      ) : (
+                        <span className="text-[11px] text-[#746B60]">
+                          {pkg.showPrice ? 'Visible' : 'Hidden'}
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       <StatusBadge status={pkg.status} />
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditDrawer(pkg, 'details')}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 py-1 text-[11px] font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
-                        >
-                          <Edit3 className="h-3 w-3 text-[#915C27]" />
-                          <span>Edit</span>
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => openEditDrawer(pkg, 'details')}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 py-1 text-[11px] font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
+                          >
+                            <Edit3 className="h-3 w-3 text-[#915C27]" />
+                            <span>Edit</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setPreviewTarget(pkg)}
@@ -394,7 +410,7 @@ export const Packages: React.FC = () => {
                           <Info className="h-3 w-3 text-[#647332]" />
                           <span>Details</span>
                         </button>
-                        {pkg.status !== 'PUBLISHED' && (
+                        {canPublish && pkg.status !== 'PUBLISHED' && (
                           <button
                             type="button"
                             onClick={() => handlePublish(pkg)}
@@ -404,7 +420,7 @@ export const Packages: React.FC = () => {
                             <span>Publish</span>
                           </button>
                         )}
-                        {pkg.status !== 'ARCHIVED' && (
+                        {canArchive && pkg.status !== 'ARCHIVED' && (
                           <button
                             type="button"
                             onClick={() => setArchiveTarget(pkg)}

@@ -15,6 +15,14 @@ datasource db {
 
 enum UserRole {
   SUPER_ADMIN
+  TEAM_MEMBER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
 }
 
 enum PublishingStatus {
@@ -94,6 +102,11 @@ enum FollowUpPriority {
   HIGH
 }
 
+enum EditorialChannel {
+  JOURNAL     @map("journal")
+  TRAVELOGRAM @map("travelogram")
+}
+
 // ====================================================
 // 1. AUTHENTICATION & SERVER-MANAGED SESSIONS
 // ====================================================
@@ -104,20 +117,81 @@ model User {
   passwordHash String
   name         String
   role         UserRole  @default(SUPER_ADMIN)
+  rbacRoleId   String?
+  rbacRole     Role?     @relation("UserAssignedRole", fields: [rbacRoleId], references: [id], onDelete: Restrict)
   avatarUrl    String?
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  sessions            Session[]
-  assignedEnquiries   Enquiry[]
-  activityLogs        ActivityLog[]
-  followUps           FollowUp[]
-  createdDestinations Destination[] @relation("DestinationCreatedBy")
-  updatedDestinations Destination[] @relation("DestinationUpdatedBy")
+  sessions              Session[]
+  assignedEnquiries     Enquiry[]
+  activityLogs          ActivityLog[]
+  followUps             FollowUp[]
+  createdDestinations   Destination[]    @relation("DestinationCreatedBy")
+  updatedDestinations   Destination[]    @relation("DestinationUpdatedBy")
+  createdEditorialPosts EditorialPost[]  @relation("EditorialCreatedBy")
+  updatedEditorialPosts EditorialPost[]  @relation("EditorialUpdatedBy")
+  sentInvitations       UserInvitation[] @relation("UserInvitationsSent")
+  acceptedInvitation    UserInvitation?  @relation("UserInvitationAccepted")
 
+  @@index([rbacRoleId])
   @@map("users")
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  name        String           @unique
+  slug        String           @unique
+  description String?          @db.Text
+  isSystem    Boolean          @default(false)
+  isEditable  Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  permissions RolePermission[]
+  users       User[]           @relation("UserAssignedRole")
+  invitations UserInvitation[]
+
+  @@map("roles")
+}
+
+model RolePermission {
+  id        String   @id @default(uuid())
+  roleId    String
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  module    String
+  action    String
+  createdAt DateTime @default(now())
+
+  @@unique([roleId, module, action])
+  @@index([roleId])
+  @@index([module, action])
+  @@map("role_permissions")
+}
+
+model UserInvitation {
+  id          String           @id @default(uuid())
+  email       String
+  name        String
+  roleId      String
+  role        Role             @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  tokenHash   String           @unique
+  status      InvitationStatus @default(PENDING)
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  invitedById String?
+  invitedBy   User?            @relation("UserInvitationsSent", fields: [invitedById], references: [id], onDelete: SetNull)
+  userId      String?          @unique
+  user        User?            @relation("UserInvitationAccepted", fields: [userId], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([email, status])
+  @@index([roleId])
+  @@map("user_invitations")
 }
 
 model Session {
@@ -153,8 +227,9 @@ model Media {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  heroDestinations Destination[] @relation("DestinationHero")
-  coverPackages    Package[]     @relation("PackageCover")
+  heroDestinations Destination[]   @relation("DestinationHero")
+  coverPackages    Package[]       @relation("PackageCover")
+  editorialCovers  EditorialPost[] @relation("EditorialCoverMedia")
 
   @@map("media")
 }
@@ -455,4 +530,35 @@ model ActivityLog {
 
   @@index([createdAt])
   @@map("activity_logs")
+}
+
+// ====================================================
+// 11. EDITORIAL CONTENT (ESCAPDE JOURNALS & TRAVELOGRAM)
+// ====================================================
+
+model EditorialPost {
+  id             String           @id @default(uuid())
+  channel        EditorialChannel
+  title          String
+  slug           String
+  coverMediaId   String?
+  coverMedia     Media?           @relation("EditorialCoverMedia", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  externalLink   String?
+  contentHtml    String           @db.Text
+  excerpt        String?          @db.Text
+  seoTitle       String?
+  seoDescription String?          @db.Text
+  status         PublishingStatus @default(DRAFT)
+  visible        Boolean          @default(true)
+  publishedAt    DateTime?
+  createdById    String?
+  createdBy      User?            @relation("EditorialCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedById    String?
+  updatedBy      User?            @relation("EditorialUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@unique([channel, slug])
+  @@index([channel, status, visible])
+  @@map("editorial_posts")
 }

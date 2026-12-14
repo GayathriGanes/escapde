@@ -11,7 +11,7 @@ import {
 } from '@prisma/client'
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requireAnyPermission, requirePermission } from '../middleware/auth.js'
 import { sanitizeOptionalRichText, sanitizeRichText } from '../lib/sanitizeRichText.js'
 import {
   PREDEFINED_PACKAGE_SECTION_DEFS,
@@ -20,7 +20,6 @@ import {
 } from '../lib/serializers.js'
 
 const router: IRouter = Router()
-router.use(requireSuperAdmin)
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -399,7 +398,7 @@ const packageInclude = {
   coverImage: true,
 }
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('packages', 'view'), async (req, res) => {
   try {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : ''
     const travelTypeParam =
@@ -456,7 +455,7 @@ router.get('/', async (req, res) => {
   }
 })
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', requirePermission('packages', 'view'), async (req, res) => {
   try {
     const pkg = await prisma.package.findUnique({
       where: { id: req.params.id },
@@ -473,7 +472,7 @@ router.get('/:id', async (req, res) => {
   }
 })
 
-router.post('/', async (req, res) => {
+router.post('/', requirePermission('packages', 'create'), async (req, res) => {
   try {
     const parsed = createPackageSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -582,7 +581,7 @@ router.post('/', async (req, res) => {
   }
 })
 
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', requirePermission('packages', 'edit'), async (req, res) => {
   try {
     const parsed = updatePackageSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -716,7 +715,7 @@ router.patch('/:id', async (req, res) => {
   }
 })
 
-router.post('/:id/publish', async (req, res) => {
+router.post('/:id/publish', requirePermission('packages', 'publish'), async (req, res) => {
   try {
     const existing = await prisma.package.findUnique({ where: { id: req.params.id } })
     if (!existing) {
@@ -743,7 +742,7 @@ router.post('/:id/publish', async (req, res) => {
   }
 })
 
-router.post('/:id/archive', async (req, res) => {
+router.post('/:id/archive', requireAnyPermission([['packages', 'delete'], ['packages', 'manage']]), async (req, res) => {
   try {
     const existing = await prisma.package.findUnique({ where: { id: req.params.id } })
     if (!existing) {

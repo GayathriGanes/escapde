@@ -17,6 +17,7 @@ import { ConfirmationDialog } from '../components/destinations/ConfirmationDialo
 import { Badge, StatusBadge } from '../components/ui/Badge';
 import { Drawer } from '../components/ui/Drawer';
 import { useAdminStats } from '../context/AdminStatsContext';
+import { useAuth } from '../context/AuthContext';
 import {
   ApiError,
   customersApi,
@@ -39,6 +40,12 @@ function toLocalDateTimeInputValue(isoOrDate?: string): string {
 
 export const FollowUps: React.FC = () => {
   const { refreshStats } = useAdminStats();
+  const { hasPermission } = useAuth();
+  const canCreate = hasPermission('follow_ups', 'create');
+  const canEdit = hasPermission('follow_ups', 'edit');
+  const canDelete = hasPermission('follow_ups', 'delete');
+  const canViewEnquiries = hasPermission('enquiries', 'view');
+  const canViewCustomers = hasPermission('customers', 'view');
   const [followUps, setFollowUps] = useState<ApiFollowUp[]>([]);
   const [stats, setStats] = useState<ApiFollowUpStats>({
     total: 0,
@@ -110,15 +117,18 @@ export const FollowUps: React.FC = () => {
   }, [loadFollowUps]);
 
   useEffect(() => {
-    Promise.all([enquiriesApi.list({ limit: 100 }), customersApi.list({ limit: 100 })])
+    Promise.all([
+      canViewEnquiries ? enquiriesApi.list({ limit: 100 }) : Promise.resolve(null),
+      canViewCustomers ? customersApi.list({ limit: 100 }) : Promise.resolve(null),
+    ])
       .then(([enqRes, custRes]) => {
-        setEnquiries(enqRes.enquiries);
-        setCustomers(custRes.customers);
+        if (enqRes) setEnquiries(enqRes.enquiries);
+        if (custRes) setCustomers(custRes.customers);
       })
       .catch(() => {
         // Ignore non-fatal dropdown preload errors
       });
-  }, []);
+  }, [canViewEnquiries, canViewCustomers]);
 
   const openCreateDrawer = () => {
     setEditingFollowUp(null);
@@ -268,14 +278,16 @@ export const FollowUps: React.FC = () => {
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
-          <button
-            type="button"
-            onClick={openCreateDrawer}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
-          >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span>Add Follow-up</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={openCreateDrawer}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
+            >
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+              <span>Add Follow-up</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -369,7 +381,7 @@ export const FollowUps: React.FC = () => {
                 : 'Schedule your first client follow-up reminder linked to an enquiry or customer.'}
             </p>
           </div>
-          {statusFilter === 'all' && priorityFilter === 'all' && !searchTerm && (
+          {statusFilter === 'all' && priorityFilter === 'all' && !searchTerm && canCreate && (
             <button
               type="button"
               onClick={openCreateDrawer}
@@ -396,13 +408,14 @@ export const FollowUps: React.FC = () => {
               <div className="flex items-start gap-3 sm:gap-4">
                 <button
                   type="button"
+                  disabled={!canEdit}
                   onClick={() => handleToggleComplete(fu)}
                   aria-label={
                     fu.effectiveStatus === 'COMPLETED'
                       ? `Reopen ${fu.title}`
                       : `Complete ${fu.title}`
                   }
-                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                     fu.effectiveStatus === 'COMPLETED'
                       ? 'border-[#505C28] bg-[#505C28] text-[#FFFDFC]'
                       : 'border-[#8E8476] bg-[#FFFDFC] text-transparent hover:border-[#915C27]'
@@ -467,31 +480,37 @@ export const FollowUps: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 sm:self-center shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleToggleComplete(fu)}
-                  className="rounded-xl border border-[#8E8476] bg-[#FFFDFC] px-3 py-1.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors"
-                >
-                  {fu.effectiveStatus === 'COMPLETED' ? 'Mark Pending' : 'Mark Complete'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEditDrawer(fu)}
-                  title="Edit follow-up"
-                  aria-label={`Edit ${fu.title}`}
-                  className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-2 text-[#514A41] hover:bg-[#F2EEE7]"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteTarget(fu)}
-                  title="Delete follow-up"
-                  aria-label={`Delete ${fu.title}`}
-                  className="rounded-xl border border-[#E5B8B0] bg-[#FCF0ED] p-2 text-[#A33E32] hover:bg-[#F7DDD8]"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {canEdit && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleComplete(fu)}
+                      className="rounded-xl border border-[#8E8476] bg-[#FFFDFC] px-3 py-1.5 text-xs font-semibold text-[#29271F] hover:bg-[#F2EEE7] transition-colors"
+                    >
+                      {fu.effectiveStatus === 'COMPLETED' ? 'Mark Pending' : 'Mark Complete'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditDrawer(fu)}
+                      title="Edit follow-up"
+                      aria-label={`Edit ${fu.title}`}
+                      className="rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] p-2 text-[#514A41] hover:bg-[#F2EEE7]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                  </>
+                )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(fu)}
+                    title="Delete follow-up"
+                    aria-label={`Delete ${fu.title}`}
+                    className="rounded-xl border border-[#E5B8B0] bg-[#FCF0ED] p-2 text-[#A33E32] hover:bg-[#F7DDD8]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           ))}

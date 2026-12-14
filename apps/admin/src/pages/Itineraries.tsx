@@ -34,9 +34,13 @@ import { ConfirmationDialog } from '../components/destinations/ConfirmationDialo
 import { ItineraryDayDrawer } from '../components/packages/ItineraryDayDrawer'
 import { ItineraryPreviewModal } from '../components/packages/ItineraryPreviewModal'
 import { PackageFormDrawer } from '../components/packages/PackageFormDrawer'
+import { useAuth } from '../context/AuthContext'
 
 export const Itineraries: React.FC = () => {
   const [searchParams] = useSearchParams()
+  const { hasPermission } = useAuth()
+  const canCreate = hasPermission('packages', 'create')
+  const canEdit = hasPermission('packages', 'edit')
   const [packages, setPackages] = useState<ApiPackage[]>([])
   const [allDestinations, setAllDestinations] = useState<ApiDestination[]>([])
   const [allMedia, setAllMedia] = useState<ApiMedia[]>([])
@@ -186,25 +190,29 @@ export const Itineraries: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setCreateItineraryOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-3.5 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Create Itinerary</span>
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={() => setCreateItineraryOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-3.5 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Create Itinerary</span>
+            </button>
+          )}
 
           {currentPackage && (
             <>
-              <button
-                type="button"
-                onClick={() => setDayDrawerState({ isOpen: true, mode: 'add', day: null })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#647332] px-3.5 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#505C28] transition-colors"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add Day</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setDayDrawerState({ isOpen: true, mode: 'add', day: null })}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#647332] px-3.5 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#505C28] transition-colors"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Day</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -330,14 +338,16 @@ export const Itineraries: React.FC = () => {
           {currentPackage.itinerary.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#DDD6CB] bg-[#FAF8F4] p-10 text-center space-y-3">
               <p className="text-sm font-bold text-[#29271F]">No itinerary days added yet</p>
-              <button
-                type="button"
-                onClick={() => setDayDrawerState({ isOpen: true, mode: 'add', day: null })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#647332] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#505C28]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Add Day 01</span>
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setDayDrawerState({ isOpen: true, mode: 'add', day: null })}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#647332] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#505C28]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Day 01</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-3 sm:before:left-4 before:top-3 before:bottom-3 before:w-0.5 before:bg-[#DDD6CB]">
@@ -378,42 +388,44 @@ export const Itineraries: React.FC = () => {
                           </span>
                         )}
 
-                        <div className="flex items-center gap-1 ml-1">
-                          <button
-                            type="button"
-                            onClick={() => setDayDrawerState({ isOpen: true, mode: 'edit', day })}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 py-1 text-[11px] font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
-                          >
-                            <Edit3 className="h-3 w-3 text-[#915C27]" />
-                            <span>Edit</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => handleMoveDay(idx, -1)}
-                            className="rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] p-1 disabled:opacity-30"
-                            title="Move day earlier"
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === currentPackage.itinerary.length - 1}
-                            onClick={() => handleMoveDay(idx, 1)}
-                            className="rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] p-1 disabled:opacity-30"
-                            title="Move day later"
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteDayTarget(day)}
-                            className="rounded-lg border border-[#F4E7D5] bg-[#FCF0ED] p-1 text-[#A33E32] hover:bg-[#F7DDD7]"
-                            title="Remove day"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {canEdit && (
+                          <div className="flex items-center gap-1 ml-1">
+                            <button
+                              type="button"
+                              onClick={() => setDayDrawerState({ isOpen: true, mode: 'edit', day })}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 py-1 text-[11px] font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
+                            >
+                              <Edit3 className="h-3 w-3 text-[#915C27]" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => handleMoveDay(idx, -1)}
+                              className="rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] p-1 disabled:opacity-30"
+                              title="Move day earlier"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === currentPackage.itinerary.length - 1}
+                              onClick={() => handleMoveDay(idx, 1)}
+                              className="rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] p-1 disabled:opacity-30"
+                              title="Move day later"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteDayTarget(day)}
+                              className="rounded-lg border border-[#F4E7D5] bg-[#FCF0ED] p-1 text-[#A33E32] hover:bg-[#F7DDD7]"
+                              title="Remove day"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 

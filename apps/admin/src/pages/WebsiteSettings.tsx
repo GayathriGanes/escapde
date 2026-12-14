@@ -30,6 +30,7 @@ import {
 import { Badge } from '../components/ui/Badge';
 import { Drawer } from '../components/ui/Drawer';
 import { useAdminStats } from '../context/AdminStatsContext';
+import { useAuth } from '../context/AuthContext';
 import { INITIAL_WEBSITE_SETTINGS } from '../data/travel-data';
 import {
   ApiError,
@@ -145,6 +146,11 @@ interface CustomSocialDraft {
 
 export const WebsiteSettings: React.FC = () => {
   const { refreshStats } = useAdminStats();
+  const { hasAnyPermission } = useAuth();
+  const canEditSettings = hasAnyPermission([
+    ['website_settings', 'edit'],
+    ['website_settings', 'manage'],
+  ]);
   const [settings, setSettings] = useState({
     brandName: INITIAL_WEBSITE_SETTINGS.brandName,
     tagline: INITIAL_WEBSITE_SETTINGS.tagline,
@@ -598,31 +604,33 @@ export const WebsiteSettings: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => handleSave()}
-          disabled={isSaving || loadingSettings}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          {isSaving ? (
-            <>
-              <Upload className="h-4 w-4 animate-pulse" />
-              <span>
-                {uploadProgress !== null ? `Uploading Logo (${uploadProgress}%)` : 'Saving...'}
-              </span>
-            </>
-          ) : isSaved ? (
-            <>
-              <Check className="h-4 w-4 stroke-[2.5]" />
-              <span>Settings Saved!</span>
-            </>
-          ) : (
-            <>
-              <Save className="h-4 w-4" />
-              <span>Save Settings</span>
-            </>
-          )}
-        </button>
+        {canEditSettings && (
+          <button
+            type="button"
+            onClick={() => handleSave()}
+            disabled={isSaving || loadingSettings}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {isSaving ? (
+              <>
+                <Upload className="h-4 w-4 animate-pulse" />
+                <span>
+                  {uploadProgress !== null ? `Uploading Logo (${uploadProgress}%)` : 'Saving...'}
+                </span>
+              </>
+            ) : isSaved ? (
+              <>
+                <Check className="h-4 w-4 stroke-[2.5]" />
+                <span>Settings Saved!</span>
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" />
+                <span>Save Settings</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {errorMessage && (

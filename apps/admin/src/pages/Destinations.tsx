@@ -37,11 +37,19 @@ import {
   formatDestinationTypeLabel,
 } from '../components/destinations/helpers'
 import { useAdminStats } from '../context/AdminStatsContext'
+import { useAuth } from '../context/AuthContext'
 
 type ActiveTab = 'all' | 'homepage'
 
 export const Destinations: React.FC = () => {
   const { refreshStats } = useAdminStats()
+  const { hasPermission, hasAnyPermission } = useAuth()
+  const canCreate = hasPermission('destinations', 'create')
+  const canEdit = hasPermission('destinations', 'edit')
+  const canDelete = hasPermission('destinations', 'delete')
+  const canPublish = hasPermission('destinations', 'publish')
+  const canManage = hasPermission('destinations', 'manage')
+  const canArchive = hasAnyPermission([['destinations', 'delete'], ['destinations', 'manage']])
   const [activeTab, setActiveTab] = useState<ActiveTab>('all')
 
   // All Destinations state
@@ -305,7 +313,7 @@ export const Destinations: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5">
-          {activeTab === 'all' && (
+          {activeTab === 'all' && canCreate && (
             <button
               type="button"
               onClick={() =>
@@ -363,18 +371,20 @@ export const Destinations: React.FC = () => {
           >
             All Destinations ({stats.total})
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('homepage')}
-            className={`relative inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold transition-colors border-b-2 ${
-              activeTab === 'homepage'
-                ? 'border-[#915C27] text-[#915C27]'
-                : 'border-transparent text-[#746B60] hover:text-[#29271F]'
-            }`}
-          >
-            <Home className="h-3.5 w-3.5" />
-            <span>Home Page Destinations ({hpSelected.length})</span>
-          </button>
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('homepage')}
+              className={`relative inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold transition-colors border-b-2 ${
+                activeTab === 'homepage'
+                  ? 'border-[#915C27] text-[#915C27]'
+                  : 'border-transparent text-[#746B60] hover:text-[#29271F]'
+              }`}
+            >
+              <Home className="h-3.5 w-3.5" />
+              <span>Home Page Destinations ({hpSelected.length})</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -478,14 +488,16 @@ export const Destinations: React.FC = () => {
                 >
                   Clear Selection
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setBulkArchiveOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#82520F] px-3 py-1.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#69410B]"
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                  <span>Bulk Archive</span>
-                </button>
+                {canArchive && (
+                  <button
+                    type="button"
+                    onClick={() => setBulkArchiveOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#82520F] px-3 py-1.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#69410B]"
+                  >
+                    <Archive className="h-3.5 w-3.5" />
+                    <span>Bulk Archive</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -629,25 +641,29 @@ export const Destinations: React.FC = () => {
 
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => handleEditClick(dest, 'settings')}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 py-1 text-[11px] font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
-                                title="Edit destination settings"
-                              >
-                                <Edit3 className="h-3 w-3 text-[#915C27]" />
-                                <span>Edit</span>
-                              </button>
+                              {canEdit && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEditClick(dest, 'settings')}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 py-1 text-[11px] font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
+                                    title="Edit destination settings"
+                                  >
+                                    <Edit3 className="h-3 w-3 text-[#915C27]" />
+                                    <span>Edit</span>
+                                  </button>
 
-                              <button
-                                type="button"
-                                onClick={() => handleEditClick(dest, 'builder')}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#D4DFB1] bg-[#F6F8EF] px-2.5 py-1 text-[11px] font-semibold text-[#505C28] hover:bg-[#EAF0D8]"
-                                title="Open Flexible Page Builder"
-                              >
-                                <LayoutTemplate className="h-3 w-3" />
-                                <span>Page Builder</span>
-                              </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEditClick(dest, 'builder')}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[#D4DFB1] bg-[#F6F8EF] px-2.5 py-1 text-[11px] font-semibold text-[#505C28] hover:bg-[#EAF0D8]"
+                                    title="Open Flexible Page Builder"
+                                  >
+                                    <LayoutTemplate className="h-3 w-3" />
+                                    <span>Page Builder</span>
+                                  </button>
+                                </>
+                              )}
 
                               <button
                                 type="button"
@@ -659,7 +675,7 @@ export const Destinations: React.FC = () => {
                                 <span>Preview</span>
                               </button>
 
-                              {dest.status !== 'PUBLISHED' && (
+                              {canPublish && dest.status !== 'PUBLISHED' && (
                                 <button
                                   type="button"
                                   onClick={() => handlePublish(dest)}
@@ -671,7 +687,7 @@ export const Destinations: React.FC = () => {
                                 </button>
                               )}
 
-                              {dest.status !== 'ARCHIVED' && (
+                              {canArchive && dest.status !== 'ARCHIVED' && (
                                 <button
                                   type="button"
                                   onClick={() => setArchiveTarget(dest)}
@@ -683,14 +699,16 @@ export const Destinations: React.FC = () => {
                                 </button>
                               )}
 
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTarget(dest)}
-                                className="rounded-lg border border-[#F4E7D5] bg-[#FCF0ED] p-1.5 text-[#A33E32] hover:bg-[#F7DDD7]"
-                                title="Delete destination"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTarget(dest)}
+                                  className="rounded-lg border border-[#F4E7D5] bg-[#FCF0ED] p-1.5 text-[#A33E32] hover:bg-[#F7DDD7]"
+                                  title="Delete destination"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -761,20 +779,24 @@ export const Destinations: React.FC = () => {
                       {dest.packageCount} package{dest.packageCount === 1 ? '' : 's'}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleEditClick(dest, 'builder')}
-                        className="rounded-lg border border-[#D4DFB1] bg-[#F6F8EF] px-2.5 py-1 font-semibold text-[#505C28] hover:bg-[#EAF0D8]"
-                      >
-                        Builder
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleEditClick(dest, 'settings')}
-                        className="rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 py-1 font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
-                      >
-                        Edit
-                      </button>
+                      {canEdit && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleEditClick(dest, 'builder')}
+                            className="rounded-lg border border-[#D4DFB1] bg-[#F6F8EF] px-2.5 py-1 font-semibold text-[#505C28] hover:bg-[#EAF0D8]"
+                          >
+                            Builder
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEditClick(dest, 'settings')}
+                            className="rounded-lg border border-[#DDD6CB] bg-[#FFFDFC] px-2.5 py-1 font-semibold text-[#29271F] hover:bg-[#F2EEE7]"
+                          >
+                            Edit
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         onClick={() => setPreviewTarget(dest)}

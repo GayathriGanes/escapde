@@ -5,17 +5,70 @@ import type { Package } from '@/payload-types'
 import type { PublicPackage } from '@/lib/travel-data'
 import { PackageCard } from './Cards'
 
-export function PackageExplorer({ packages }: { packages: (Package | PublicPackage)[] }) {
+const EXPERIENCE_OPTIONS: ReadonlyArray<[string, string]> = [
+  ['romance', 'Romance'],
+  ['family', 'Family'],
+  ['explore', 'Explore'],
+  ['adventure', 'Adventure'],
+  ['luxe', 'Luxe'],
+  ['escape', 'Escape'],
+  ['cultural', 'Cultural'],
+]
+
+const EXPERIENCE_ALIASES: Record<string, string> = {
+  'family get-away': 'family',
+  'romantic escapes': 'romance',
+  'corporate trip': 'luxe',
+  'friends ride': 'explore',
+  'slow travel': 'escape',
+  'adventure & outdoors': 'adventure',
+}
+
+function normalizeExperienceSelection(raw?: string | null): string {
+  const cleaned = raw?.trim().toLowerCase() ?? ''
+  if (!cleaned) return ''
+  if (EXPERIENCE_OPTIONS.some(([value]) => value === cleaned)) return cleaned
+  return EXPERIENCE_ALIASES[cleaned] ?? ''
+}
+
+export function PackageExplorer({
+  packages,
+  initialCollection = '',
+}: {
+  packages: (Package | PublicPackage)[]
+  initialCollection?: string
+}) {
   const [query, setQuery] = useState('')
   const [travelType, setTravelType] = useState('')
-  const [collection, setCollection] = useState('')
+  const [collection, setCollection] = useState(() =>
+    normalizeExperienceSelection(initialCollection),
+  )
   const [accommodation, setAccommodation] = useState('')
   const [duration, setDuration] = useState('')
   const [budget, setBudget] = useState('')
+
   useEffect(() => {
-    const value = new URLSearchParams(window.location.search).get('collection')
-    if (value) setCollection(value)
-  }, [])
+    setCollection(normalizeExperienceSelection(initialCollection))
+  }, [initialCollection])
+
+  const syncCollectionUrl = (nextValue: string) => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (nextValue) {
+      url.searchParams.set('collection', nextValue)
+      url.searchParams.delete('experience')
+    } else {
+      url.searchParams.delete('collection')
+      url.searchParams.delete('experience')
+    }
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  }
+
+  const handleCollectionChange = (nextValue: string) => {
+    const normalized = normalizeExperienceSelection(nextValue)
+    setCollection(normalized)
+    syncCollectionUrl(normalized)
+  }
 
   const filtered = useMemo(
     () =>
@@ -45,6 +98,7 @@ export function PackageExplorer({ packages }: { packages: (Package | PublicPacka
     setQuery('')
     setTravelType('')
     setCollection('')
+    syncCollectionUrl('')
     setAccommodation('')
     setDuration('')
     setBudget('')
@@ -75,16 +129,8 @@ export function PackageExplorer({ packages }: { packages: (Package | PublicPacka
           <Select
             label="Experience"
             value={collection}
-            setValue={setCollection}
-            options={[
-              'romance',
-              'family',
-              'explore',
-              'adventure',
-              'luxe',
-              'escape',
-              'cultural',
-            ].map((v) => [v, v])}
+            setValue={handleCollectionChange}
+            options={EXPERIENCE_OPTIONS}
           />
           <Select
             label="Accommodation"
@@ -150,7 +196,7 @@ function Select({
   label: string
   value: string
   setValue: (value: string) => void
-  options: string[][]
+  options: ReadonlyArray<readonly string[]>
 }) {
   return (
     <label className="filter-label">

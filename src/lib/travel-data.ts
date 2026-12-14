@@ -425,6 +425,43 @@ export async function getSiteSettings(): Promise<PublicSiteSetting> {
   }
 }
 
+export interface PublicEditorialPost {
+  id: string
+  channel: 'journal' | 'travelogram'
+  title: string
+  slug: string
+  coverMediaId: string | null
+  coverMedia: Media | null
+  externalLink: string | null
+  contentHtml: string
+  subtitle?: string
+  excerpt: string
+  seoTitle: string | null
+  seoDescription: string | null
+  status: string
+  visible: boolean
+  publishedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export function isEditorialVideoMedia(media?: Media | null): boolean {
+  if (!media) return false
+  if (media.mimeType && media.mimeType.toLowerCase().startsWith('video/')) return true
+  const raw = (media.url || '').split('?')[0].toLowerCase()
+  return raw.endsWith('.mp4') || raw.endsWith('.webm') || raw.endsWith('.mov')
+}
+
+export function resolvePublicMediaHref(rawUrl?: string | null): string | null {
+  const trimmed = rawUrl?.trim()
+  if (!trimmed) return null
+  const apiOrigin = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '')
+  if (apiOrigin && (trimmed.startsWith('/uploads/') || trimmed.startsWith('/api/media/file/'))) {
+    return `${apiOrigin}${trimmed}`
+  }
+  return trimmed
+}
+
 export async function getWebsiteContent(): Promise<PublicWebsiteContent> {
   try {
     const data = await fetchBackendJson<Partial<PublicWebsiteContent>>('/api/public/website-content')
@@ -443,6 +480,60 @@ export async function getWebsiteContent(): Promise<PublicWebsiteContent> {
       )
       return DEFAULT_WEBSITE_CONTENT
     }
+    throw err
+  }
+}
+
+export async function getPublicJournals(): Promise<PublicEditorialPost[]> {
+  try {
+    const data = await fetchBackendJson<{ journals: PublicEditorialPost[] }>('/api/public/journals')
+    return Array.isArray(data.journals) ? data.journals : []
+  } catch (err) {
+    if (isNextDynamicUsageError(err)) throw err
+    if (isBuildPhase()) return []
+    throw err
+  }
+}
+
+export async function getPublicJournal(slug: string): Promise<PublicEditorialPost | null> {
+  try {
+    const data = await fetchBackendJson<{ journal: PublicEditorialPost | null }>(
+      `/api/public/journals/${encodeURIComponent(slug)}`,
+    )
+    return data.journal ?? null
+  } catch (err) {
+    if (isNextDynamicUsageError(err)) throw err
+    const status = (err as { status?: number }).status
+    if (status === 404) return null
+    if (isBuildPhase()) return null
+    throw err
+  }
+}
+
+export async function getPublicTravelogramPosts(): Promise<PublicEditorialPost[]> {
+  try {
+    const data = await fetchBackendJson<{ stories: PublicEditorialPost[] }>(
+      '/api/public/travelogram',
+    )
+    return Array.isArray(data.stories) ? data.stories : []
+  } catch (err) {
+    if (isNextDynamicUsageError(err)) throw err
+    if (isBuildPhase()) return []
+    throw err
+  }
+}
+
+export async function getPublicTravelogramPost(slug: string): Promise<PublicEditorialPost | null> {
+  try {
+    const data = await fetchBackendJson<{ story: PublicEditorialPost | null }>(
+      `/api/public/travelogram/${encodeURIComponent(slug)}`,
+    )
+    return data.story ?? null
+  } catch (err) {
+    if (isNextDynamicUsageError(err)) throw err
+    const status = (err as { status?: number }).status
+    if (status === 404) return null
+    if (isBuildPhase()) return null
     throw err
   }
 }

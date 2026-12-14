@@ -391,8 +391,14 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const data = contentType.includes('application/json') ? await res.json() : null
 
   if (!res.ok) {
-    if (res.status === 401 && typeof window !== 'undefined' && window.location.pathname !== '/login') {
+    if (
+      res.status === 401 &&
+      typeof window !== 'undefined' &&
+      window.location.pathname !== '/login' &&
+      !window.location.pathname.startsWith('/accept-invitation')
+    ) {
       localStorage.removeItem('escapde_admin_auth')
+      window.dispatchEvent(new CustomEvent('escapde-auth-expired'))
       window.location.href = '/login'
     }
     throw new ApiError(
@@ -405,9 +411,60 @@ async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T
 }
 
+export type RbacModule =
+  | 'dashboard'
+  | 'destinations'
+  | 'packages'
+  | 'enquiries'
+  | 'quotations'
+  | 'customers'
+  | 'follow_ups'
+  | 'website_content'
+  | 'website_settings'
+  | 'media'
+  | 'journals'
+  | 'travelogram'
+  | 'users'
+  | 'roles'
+  | 'activity_logs'
+
+export type RbacAction =
+  | 'view'
+  | 'create'
+  | 'edit'
+  | 'delete'
+  | 'publish'
+  | 'export'
+  | 'manage'
+
+export type PermissionMap = Partial<Record<RbacModule, RbacAction[]>>
+
+export interface RbacModuleDefinition {
+  key: RbacModule
+  label: string
+  category: string
+  description: string
+  actions: RbacAction[]
+}
+
+export interface ApiAuthUser {
+  id: string
+  email: string
+  name: string
+  role: string
+  isSuperAdmin: boolean
+  rbacRole: {
+    id: string
+    name: string
+    slug: string
+    isSystem: boolean
+  } | null
+  permissions: PermissionMap
+}
+
 export const authApi = {
   login(email: string, password: string) {
-    return apiFetch<{ user: ApiUserRef & { role: string } }>('/api/auth/login', {
+    return apiFetch<{ user: ApiAuthUser }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     })
@@ -416,7 +473,13 @@ export const authApi = {
     return apiFetch<{ success: boolean }>('/api/auth/logout', { method: 'POST' })
   },
   me() {
-    return apiFetch<{ user: ApiUserRef & { role: string } }>('/api/auth/me')
+    return apiFetch<{ user: ApiAuthUser }>('/api/auth/me')
+  },
+  changePassword(currentPassword: string, newPassword: string) {
+    return apiFetch<{ success: boolean }>('/api/auth/password', {
+      method: 'PATCH',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    })
   },
 }
 
@@ -600,8 +663,18 @@ export const mediaApi = {
       reader.readAsDataURL(file)
     })
 
+    const lowerName = file.name.toLowerCase()
     const inferredMime =
-      file.type || (file.name.toLowerCase().endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg')
+      file.type ||
+      (lowerName.endsWith('.svg')
+        ? 'image/svg+xml'
+        : lowerName.endsWith('.mp4')
+          ? 'video/mp4'
+          : lowerName.endsWith('.webm')
+            ? 'video/webm'
+            : lowerName.endsWith('.mov')
+              ? 'video/quicktime'
+              : 'image/jpeg')
 
     return apiFetch<{ media: ApiMedia }>('/api/media/upload', {
       method: 'POST',
@@ -984,6 +1057,18 @@ export const enquiriesApi = {
       body: JSON.stringify({ status }),
     })
   },
+  update(id: string, payload: { status?: EnquiryStatus; assignedToId?: string | null }) {
+    return apiFetch<{ enquiry: ApiEnquiry }>(`/api/enquiries/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+  remove(id: string) {
+    return apiFetch<{ deleted: boolean; id: string }>(`/api/enquiries/${id}`, {
+      method: 'DELETE',
+    })
+  },
+  exportUrl: '/api/enquiries/export',
 }
 
 export const customersApi = {
@@ -1004,6 +1089,7 @@ export const customersApi = {
   get(id: string) {
     return apiFetch<{ customer: ApiCustomer }>(`/api/customers/${id}`)
   },
+  exportUrl: '/api/customers/export',
 }
 
 export const activityLogsApi = {
@@ -1011,6 +1097,7 @@ export const activityLogsApi = {
     const qs = entityType ? `?entityType=${encodeURIComponent(entityType)}` : ''
     return apiFetch<{ logs: ApiActivityLog[] }>(`/api/activity-logs${qs}`)
   },
+  exportUrl: '/api/activity-logs/export',
 }
 
 export type FollowUpStatus = 'PENDING' | 'COMPLETED' | 'OVERDUE'
@@ -1170,5 +1257,297 @@ export interface ApiDashboardSummary {
 export const dashboardApi = {
   summary() {
     return apiFetch<ApiDashboardSummary>('/api/dashboard/summary')
+  },
+}
+
+export type EditorialChannel = 'journal' | 'travelogram'
+
+export interface ApiEditorialPost {
+  id: string
+  channel: EditorialChannel
+  title: string
+  slug: string
+  coverMediaId: string | null
+  coverMedia: ApiMedia | null
+  externalLink: string | null
+  contentHtml: string
+  subtitle?: string
+  excerpt: string
+  seoTitle: string | null
+  seoDescription: string | null
+  status: PublishingStatus
+  visible: boolean
+  publishedAt: string | null
+  createdAt: string
+  updatedAt: string
+  createdBy?: ApiUserRef
+  updatedBy?: ApiUserRef
+}
+
+export interface ApiEditorialListResponse {
+  posts: ApiEditorialPost[]
+  counts: {
+    total: number
+    published: number
+    draft: number
+    hidden: number
+  }
+}
+
+export interface ApiEditorialSavePayload {
+  title: string
+  slug?: string
+  coverMediaId?: string | null
+  externalLink?: string | null
+  excerpt?: string | null
+  contentHtml: string
+  seoTitle?: string | null
+  seoDescription?: string | null
+  status: PublishingStatus
+  visible: boolean
+}
+
+function createEditorialApi(basePath: '/api/journals' | '/api/travelogram') {
+  return {
+    list(params?: { search?: string; status?: string; visibility?: string }) {
+      const query = new URLSearchParams()
+      if (params?.search?.trim()) query.set('search', params.search.trim())
+      if (params?.status && params.status !== 'ALL') query.set('status', params.status)
+      if (params?.visibility && params.visibility !== 'all') {
+        query.set('visibility', params.visibility)
+      }
+      const qs = query.toString()
+      return apiFetch<ApiEditorialListResponse>(`${basePath}${qs ? `?${qs}` : ''}`)
+    },
+    get(id: string) {
+      return apiFetch<{ post: ApiEditorialPost }>(`${basePath}/${id}`)
+    },
+    create(payload: ApiEditorialSavePayload) {
+      return apiFetch<{ post: ApiEditorialPost }>(basePath, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      })
+    },
+    update(id: string, payload: Partial<ApiEditorialSavePayload>) {
+      return apiFetch<{ post: ApiEditorialPost }>(`${basePath}/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      })
+    },
+    remove(id: string) {
+      return apiFetch<{ deleted: boolean; id: string }>(`${basePath}/${id}`, {
+        method: 'DELETE',
+      })
+    },
+  }
+}
+
+export const journalsApi = createEditorialApi('/api/journals')
+export const travelogramApi = createEditorialApi('/api/travelogram')
+
+export interface ApiRole {
+  id: string
+  name: string
+  slug: string
+  description: string
+  isSystem: boolean
+  isEditable: boolean
+  permissions: PermissionMap
+  permissionCount: number
+  userCount: number
+  invitationCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ApiUserDirectoryEntry {
+  id: string
+  entryType: 'user' | 'invitation'
+  name: string
+  email: string
+  roleId: string | null
+  roleName: string
+  roleSlug: string | null
+  isSystemRole: boolean
+  accountStatus: 'ACTIVE' | 'INACTIVE' | 'PENDING_INVITE' | 'REVOKED' | 'EXPIRED'
+  invitationStatus: 'DIRECT' | 'ACCEPTED' | 'PENDING' | 'REVOKED' | 'EXPIRED'
+  isActive: boolean
+  lastLoginAt: string | null
+  invitedAt: string | null
+  expiresAt: string | null
+  acceptedAt: string | null
+  createdAt: string
+  updatedAt: string
+  invitedBy: ApiUserRef | null
+  activeSessionCount: number
+}
+
+export interface ApiInvitationEmailResult {
+  configured: boolean
+  sent: boolean
+  provider: string | null
+  notice: string
+}
+
+export interface ApiInvitationVerifyResponse {
+  valid: boolean
+  status?: 'INVALID' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED' | 'ACCOUNT_EXISTS' | 'ERROR'
+  error?: string
+  invitation?: {
+    id: string
+    name: string
+    email: string
+    expiresAt: string
+    role: {
+      id: string
+      name: string
+      slug: string
+      description: string | null
+    }
+  }
+}
+
+export const rolesApi = {
+  list() {
+    return apiFetch<{
+      roles: ApiRole[]
+      catalog: {
+        modules: RbacModuleDefinition[]
+        actions: RbacAction[]
+      }
+    }>('/api/roles')
+  },
+  get(id: string) {
+    return apiFetch<{ role: ApiRole }>(`/api/roles/${id}`)
+  },
+  create(payload: { name: string; description?: string; permissions: PermissionMap }) {
+    return apiFetch<{ role: ApiRole }>('/api/roles', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  update(id: string, payload: { name: string; description?: string; permissions: PermissionMap }) {
+    return apiFetch<{ role: ApiRole }>(`/api/roles/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+  duplicate(id: string, name?: string) {
+    return apiFetch<{ role: ApiRole }>(`/api/roles/${id}/duplicate`, {
+      method: 'POST',
+      body: JSON.stringify(name ? { name } : {}),
+    })
+  },
+  remove(id: string) {
+    return apiFetch<{ deleted: boolean; id: string }>(`/api/roles/${id}`, {
+      method: 'DELETE',
+    })
+  },
+}
+
+export const usersApi = {
+  list(params?: {
+    search?: string
+    roleId?: string
+    accountStatus?: string
+    invitationStatus?: string
+    page?: number
+    limit?: number
+  }) {
+    const query = new URLSearchParams()
+    if (params?.search?.trim()) query.set('search', params.search.trim())
+    if (params?.roleId && params.roleId !== 'ALL') query.set('roleId', params.roleId)
+    if (params?.accountStatus && params.accountStatus !== 'ALL') {
+      query.set('accountStatus', params.accountStatus)
+    }
+    if (params?.invitationStatus && params.invitationStatus !== 'ALL') {
+      query.set('invitationStatus', params.invitationStatus)
+    }
+    if (params?.page) query.set('page', String(params.page))
+    if (params?.limit) query.set('limit', String(params.limit))
+    const qs = query.toString()
+    return apiFetch<{
+      entries: ApiUserDirectoryEntry[]
+      total: number
+      page: number
+      limit: number
+      totalPages: number
+      stats: {
+        totalUsers: number
+        activeUsers: number
+        inactiveUsers: number
+        pendingInvitations: number
+        totalEntries: number
+      }
+      emailConfigured: boolean
+    }>(`/api/users${qs ? `?${qs}` : ''}`)
+  },
+  get(id: string) {
+    return apiFetch<{
+      entry: ApiUserDirectoryEntry
+      rolePermissions: PermissionMap
+    }>(`/api/users/${id}`)
+  },
+  assignable() {
+    return apiFetch<{
+      users: Array<{ id: string; name: string; email: string; roleName: string }>
+    }>('/api/users/assignable')
+  },
+  invite(payload: { name: string; email: string; roleId: string }) {
+    return apiFetch<{
+      entry: ApiUserDirectoryEntry
+      acceptUrl: string
+      emailResult: ApiInvitationEmailResult
+    }>('/api/users/invite', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+  update(id: string, payload: { name?: string; roleId?: string }) {
+    return apiFetch<{ entry: ApiUserDirectoryEntry }>(`/api/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+  activate(id: string) {
+    return apiFetch<{ entry: ApiUserDirectoryEntry }>(`/api/users/${id}/activate`, {
+      method: 'POST',
+    })
+  },
+  deactivate(id: string) {
+    return apiFetch<{ entry: ApiUserDirectoryEntry }>(`/api/users/${id}/deactivate`, {
+      method: 'POST',
+    })
+  },
+  resendInvitation(id: string) {
+    return apiFetch<{
+      entry: ApiUserDirectoryEntry
+      acceptUrl: string
+      emailResult: ApiInvitationEmailResult
+    }>(`/api/users/${id}/resend-invitation`, {
+      method: 'POST',
+    })
+  },
+  revokeInvitation(id: string) {
+    return apiFetch<{ entry: ApiUserDirectoryEntry }>(`/api/users/${id}/revoke-invitation`, {
+      method: 'POST',
+    })
+  },
+}
+
+export const invitationsApi = {
+  verify(token: string) {
+    return apiFetch<ApiInvitationVerifyResponse>(
+      `/api/auth/invitations/verify?token=${encodeURIComponent(token)}`,
+    )
+  },
+  accept(payload: { token: string; name?: string; password: string }) {
+    return apiFetch<{
+      accepted: boolean
+      user: { id: string; email: string; name: string; roleName: string }
+    }>('/api/auth/invitations/accept', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
   },
 }

@@ -4,10 +4,9 @@ import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
 import { normalizeAndValidateSocialLinks } from '../lib/socialLinks.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requireAnyPermission, requirePermission } from '../middleware/auth.js'
 
 const router: IRouter = Router()
-router.use(requireSuperAdmin)
 
 const logoUrlSchema = z
   .string()
@@ -46,7 +45,7 @@ async function ensureSiteSettings() {
   })
 }
 
-router.get('/', async (_req, res) => {
+router.get('/', requirePermission('website_settings', 'view'), async (_req, res) => {
   try {
     const settings = await ensureSiteSettings()
     res.json({ settings })
@@ -56,7 +55,7 @@ router.get('/', async (_req, res) => {
   }
 })
 
-router.patch('/', async (req, res) => {
+router.patch('/', requireAnyPermission([['website_settings', 'edit'], ['website_settings', 'manage']]), async (req, res) => {
   try {
     const parsed = updateSiteSettingsSchema.safeParse(req.body)
     if (!parsed.success) {

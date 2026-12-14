@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   Mail,
   MapPin,
   MessageSquare,
@@ -10,12 +11,15 @@ import {
   Search,
   Users,
 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { ApiError, customersApi, type ApiCustomer } from '../lib/api'
 import { ENABLE_QUOTATIONS } from '../config/features'
 import { StatusBadge } from '../components/ui/Badge'
 import { Modal } from '../components/ui/Modal'
 
 export const Customers: React.FC = () => {
+  const { hasPermission } = useAuth()
+  const canExport = hasPermission('customers', 'export')
   const [customers, setCustomers] = useState<ApiCustomer[]>([])
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
@@ -82,14 +86,25 @@ export const Customers: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadCustomers}
-          className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3 py-2 text-xs font-semibold text-[#514A41] hover:bg-[#FAF8F4] transition-colors"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          {canExport && (
+            <a
+              href={customersApi.exportUrl}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3 py-2 text-xs font-semibold text-[#514A41] hover:bg-[#FAF8F4] transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export CSV</span>
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={loadCustomers}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3 py-2 text-xs font-semibold text-[#514A41] hover:bg-[#FAF8F4] transition-colors"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {error && (

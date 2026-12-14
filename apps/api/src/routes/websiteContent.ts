@@ -15,10 +15,9 @@ import {
   readAllWebsiteContent,
   stripAboutMediaObjects,
 } from '../lib/websiteContent.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requireAnyPermission, requirePermission } from '../middleware/auth.js'
 
 const router: IRouter = Router()
-router.use(requireSuperAdmin)
 
 const safeHrefSchema = z
   .string()
@@ -152,7 +151,7 @@ const aboutUpdateSchema = z.object({
     .optional(),
 })
 
-router.get('/', async (_req, res) => {
+router.get('/', requirePermission('website_content', 'view'), async (_req, res) => {
   try {
     const content = await readAllWebsiteContent({ initializeMissing: true })
     res.setHeader('Cache-Control', 'no-store')
@@ -163,7 +162,7 @@ router.get('/', async (_req, res) => {
   }
 })
 
-router.put('/hero', async (req, res) => {
+router.put('/hero', requireAnyPermission([['website_content', 'edit'], ['website_content', 'publish']]), async (req, res) => {
   try {
     const parsed = heroUpdateSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -248,7 +247,7 @@ router.put('/hero', async (req, res) => {
   }
 })
 
-router.put('/testimonials', async (req, res) => {
+router.put('/testimonials', requireAnyPermission([['website_content', 'edit'], ['website_content', 'publish']]), async (req, res) => {
   try {
     const parsed = testimonialsUpdateSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -319,7 +318,7 @@ router.put('/testimonials', async (req, res) => {
   }
 })
 
-router.put('/faq', async (req, res) => {
+router.put('/faq', requireAnyPermission([['website_content', 'edit'], ['website_content', 'publish']]), async (req, res) => {
   try {
     const parsed = faqUpdateSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -375,7 +374,7 @@ router.put('/faq', async (req, res) => {
   }
 })
 
-router.put('/about', async (req, res) => {
+router.put('/about', requireAnyPermission([['website_content', 'edit'], ['website_content', 'publish']]), async (req, res) => {
   try {
     const parsed = aboutUpdateSchema.safeParse(req.body)
     if (!parsed.success) {

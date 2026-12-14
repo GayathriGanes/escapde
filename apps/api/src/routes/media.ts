@@ -16,7 +16,7 @@ import {
   isImageKitConfigured,
   uploadMediaToImageKit,
 } from '../lib/imagekit.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requireAnyPermission, requirePermission } from '../middleware/auth.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -37,14 +37,28 @@ const MIME_BY_EXT: Record<string, string> = {
   '.webp': 'image/webp',
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
 }
 
-const ALLOWED_MIME_TYPES = new Set([
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',
   'image/jpg',
   'image/png',
   'image/webp',
   'image/gif',
+])
+
+const ALLOWED_VIDEO_MIME_TYPES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+])
+
+const ALLOWED_GENERAL_MIME_TYPES = new Set([
+  ...ALLOWED_IMAGE_MIME_TYPES,
+  ...ALLOWED_VIDEO_MIME_TYPES,
 ])
 
 const BRANDING_ALLOWED_MIME_TYPES = new Set([
@@ -62,12 +76,18 @@ const EXT_BY_MIME: Record<string, string> = {
   'image/webp': '.webp',
   'image/gif': '.gif',
   'image/svg+xml': '.svg',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/quicktime': '.mov',
 }
 
 const ALLOWED_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif'])
+const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov'])
+const ALLOWED_GENERAL_EXTS = new Set([...ALLOWED_IMAGE_EXTS, ...ALLOWED_VIDEO_EXTS])
 const BRANDING_ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.svg'])
 const BRANDING_MAX_BYTES = 5 * 1024 * 1024
 const GENERAL_MAX_BYTES = 10 * 1024 * 1024
+const VIDEO_MAX_BYTES = 45 * 1024 * 1024
 
 function validateSafeSvgBuffer(buffer: Buffer): { valid: boolean; error?: string } {
   const raw = buffer.toString('utf8').replace(/^\uFEFF/, '').trim()
@@ -141,6 +161,24 @@ function hasValidImageMagicBytes(buffer: Buffer, mimeType: string): boolean {
   return false
 }
 
+function hasValidVideoMagicBytes(buffer: Buffer, mimeType: string): boolean {
+  if (buffer.length < 12) return false
+  if (mimeType === 'video/mp4' || mimeType === 'video/quicktime') {
+    // ISO Base Media File Format: [4-byte size]['ftyp']
+    return buffer.subarray(4, 8).toString('ascii') === 'ftyp'
+  }
+  if (mimeType === 'video/webm') {
+    // Matroska / EBML header: 1A 45 DF A3
+    return (
+      buffer[0] === 0x1a &&
+      buffer[1] === 0x45 &&
+      buffer[2] === 0xdf &&
+      buffer[3] === 0xa3
+    )
+  }
+  return false
+}
+
 const uploadSchema = z.object({
   filename: z.string().trim().min(1, 'Filename is required.'),
   mimeType: z.string().trim().min(1, 'MIME type is required.'),
@@ -188,17 +226,31 @@ export async function serveMediaFileHandler(req: Request, res: Response): Promis
     try {
       const dbRecord = await prisma.media.findUnique({
         where: { filename: safeName },
-        select: { url: true },
+        select: { url: true, mimeType: true },
       })
 
+      const isVideoAsset =
+        ALLOWED_VIDEO_EXTS.has(ext) ||
+        (dbRecord?.mimeType ? ALLOWED_VIDEO_MIME_TYPES.has(dbRecord.mimeType.toLowerCase()) : false)
+
       if (dbRecord?.url && isImageKitAssetUrl(dbRecord.url)) {
-        res.redirect(302, appendImageKitTransformParams(dbRecord.url, req.query.w, req.query.q))
+        res.redirect(
+          302,
+          isVideoAsset
+            ? dbRecord.url
+            : appendImageKitTransformParams(dbRecord.url, req.query.w, req.query.q),
+        )
         return
       }
 
       const imageKitUrl = await findImageKitAssetByFilename(safeName)
       if (imageKitUrl) {
-        res.redirect(302, appendImageKitTransformParams(imageKitUrl, req.query.w, req.query.q))
+        res.redirect(
+          302,
+          isVideoAsset
+            ? imageKitUrl
+            : appendImageKitTransformParams(imageKitUrl, req.query.w, req.query.q),
+        )
         return
       }
     } catch (err) {
@@ -213,7 +265,22 @@ export async function serveMediaFileHandler(req: Request, res: Response): Promis
 
 router.get('/file/:filename', serveMediaFileHandler)
 
-router.get('/', requireSuperAdmin, async (_req, res) => {
+router.get(
+  '/',
+  requireAnyPermission([
+    ['media', 'view'],
+    ['destinations', 'create'],
+    ['destinations', 'edit'],
+    ['packages', 'create'],
+    ['packages', 'edit'],
+    ['website_content', 'edit'],
+    ['website_settings', 'edit'],
+    ['journals', 'create'],
+    ['journals', 'edit'],
+    ['travelogram', 'create'],
+    ['travelogram', 'edit'],
+  ]),
+  async (_req, res) => {
   try {
     const items = await prisma.media.findMany({
       orderBy: { createdAt: 'desc' },
@@ -225,7 +292,7 @@ router.get('/', requireSuperAdmin, async (_req, res) => {
   }
 })
 
-router.post('/upload', requireSuperAdmin, async (req, res) => {
+router.post('/upload', requirePermission('media', 'create'), async (req, res) => {
   try {
     const parsed = uploadSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -236,24 +303,31 @@ router.post('/upload', requireSuperAdmin, async (req, res) => {
     const { filename, mimeType, alt, dataBase64, width, height, purpose } = parsed.data
     const isBranding = purpose === 'branding'
     const normalizedMime = mimeType.toLowerCase()
-    const allowedMimes = isBranding ? BRANDING_ALLOWED_MIME_TYPES : ALLOWED_MIME_TYPES
+    const isVideo = !isBranding && ALLOWED_VIDEO_MIME_TYPES.has(normalizedMime)
+    const allowedMimes = isBranding ? BRANDING_ALLOWED_MIME_TYPES : ALLOWED_GENERAL_MIME_TYPES
     if (!allowedMimes.has(normalizedMime)) {
       res.status(400).json({
         error: isBranding
           ? 'Logos must be PNG, JPG/JPEG, WebP, or SVG.'
-          : 'Only JPEG, PNG, WebP, and GIF images are supported.',
+          : 'Only JPEG, PNG, WebP, GIF images and MP4, WebM, MOV videos are supported.',
       })
       return
     }
 
-    const cleanBase64 = dataBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
+    const cleanBase64 = dataBase64.replace(/^data:(?:image|video)\/[a-zA-Z0-9+.-]+;base64,/, '')
     const buffer = Buffer.from(cleanBase64, 'base64')
-    const maxBytes = isBranding ? BRANDING_MAX_BYTES : GENERAL_MAX_BYTES
+    const maxBytes = isBranding
+      ? BRANDING_MAX_BYTES
+      : isVideo
+        ? VIDEO_MAX_BYTES
+        : GENERAL_MAX_BYTES
     if (buffer.length === 0 || buffer.length > maxBytes) {
       res.status(400).json({
         error: isBranding
           ? 'Logo size must be between 1 byte and 5 MB.'
-          : 'Image size must be between 1 byte and 10 MB.',
+          : isVideo
+            ? 'Video size must be between 1 byte and 45 MB.'
+            : 'Image size must be between 1 byte and 10 MB.',
       })
       return
     }
@@ -262,6 +336,11 @@ router.post('/upload', requireSuperAdmin, async (req, res) => {
       const svgCheck = validateSafeSvgBuffer(buffer)
       if (!svgCheck.valid) {
         res.status(400).json({ error: svgCheck.error || 'Unsafe or invalid SVG file.' })
+        return
+      }
+    } else if (isVideo) {
+      if (!hasValidVideoMagicBytes(buffer, normalizedMime)) {
+        res.status(400).json({ error: 'Uploaded file bytes do not match a valid video format.' })
         return
       }
     } else if (!hasValidImageMagicBytes(buffer, normalizedMime)) {
@@ -275,11 +354,17 @@ router.post('/upload', requireSuperAdmin, async (req, res) => {
         parsedPath.name
           .toLowerCase()
           .replace(/[^a-z0-9-_]+/g, '-')
-          .replace(/^-+|-+$/g, '') || (isBranding ? 'logo' : 'image')
+          .replace(/^-+|-+$/g, '') || (isBranding ? 'logo' : isVideo ? 'video' : 'image')
       ).slice(0, 64)
     const rawExt = parsedPath.ext.toLowerCase()
-    const allowedExts = isBranding ? BRANDING_ALLOWED_EXTS : ALLOWED_IMAGE_EXTS
-    const ext = allowedExts.has(rawExt) ? rawExt : EXT_BY_MIME[normalizedMime] || '.jpg'
+    const allowedExts = isBranding
+      ? BRANDING_ALLOWED_EXTS
+      : isVideo
+        ? ALLOWED_VIDEO_EXTS
+        : ALLOWED_GENERAL_EXTS
+    const ext = allowedExts.has(rawExt)
+      ? rawExt
+      : EXT_BY_MIME[normalizedMime] || (isVideo ? '.mp4' : '.jpg')
     const suffix = crypto.randomBytes(4).toString('hex')
     const storedFilename = isBranding
       ? `logo-${sanitizedBase}-${suffix}${ext}`

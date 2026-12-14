@@ -24,6 +24,8 @@ const experienceNodes: FixedNode[] = [
   { href: '/destinations/international', label: 'International', note: 'Global collection' },
   { href: '/packages', label: 'Tour packages', note: 'Browse & filter' },
   { href: '/experiences', label: 'Travel experiences', note: 'Explore by travel style' },
+  { href: '/journals', label: 'Escapde Journals', note: 'Editorial travel stories' },
+  { href: '/travelogram', label: 'Travelogram', note: 'Visual photo & video moments' },
 ]
 
 const enquiryNodes: FixedNode[] = [

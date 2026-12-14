@@ -19,6 +19,7 @@ import { type ApiEnquiry } from '../lib/api';
 import { stripHtmlToPlainText } from '../lib/richText';
 import { ENABLE_QUOTATIONS } from '../config/features';
 import { useAdminStats } from '../context/AdminStatsContext';
+import { useAuth } from '../context/AuthContext';
 
 const PIPELINE_ROWS: Array<{
   key: keyof NonNullable<ReturnType<typeof useAdminStats>['summary']>['enquiries']['byStatus'];
@@ -36,6 +37,7 @@ const PIPELINE_ROWS: Array<{
 
 export const Dashboard: React.FC = () => {
   const { summary, loading, error, refreshStats } = useAdminStats();
+  const { user, canAccessModule, hasPermission } = useAuth();
   const [selectedEnquiry, setSelectedEnquiry] = useState<ApiEnquiry | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -78,12 +80,12 @@ export const Dashboard: React.FC = () => {
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#FFFDFC] font-display">
-              Welcome back, Super Admin
+              Welcome back, {user?.name || 'Admin'}
             </h2>
             <p className="text-xs sm:text-sm text-[#DDD6CB] leading-relaxed">
               {loading && !summary
                 ? 'Syncing live operational metrics from PostgreSQL...'
-                : `Your independent travel operations console is active with ${totalDestinations} destinations, ${totalPackages} packages, and ${totalMedia} media assets synced from PostgreSQL.`}
+                : `Your role-scoped travel operations console is active (${user?.rbacRole?.name || user?.role || 'Admin'}).`}
             </p>
           </div>
 
@@ -97,14 +99,16 @@ export const Dashboard: React.FC = () => {
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
             </button>
-            <NavLink
-              to="/enquiries"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-sm"
-            >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
-              <span>Review Enquiries</span>
-            </NavLink>
-            {ENABLE_QUOTATIONS && (
+            {canAccessModule('enquiries') && (
+              <NavLink
+                to="/enquiries"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-sm"
+              >
+                <Plus className="h-4 w-4 stroke-[2.5]" />
+                <span>Review Enquiries</span>
+              </NavLink>
+            )}
+            {ENABLE_QUOTATIONS && hasPermission('quotations', 'create') && (
               <NavLink
                 to="/quotations"
                 className="inline-flex items-center gap-2 rounded-xl border border-[#7C8E40] bg-[#3C451F] px-4 py-2.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#505C28] transition-colors"

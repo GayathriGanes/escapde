@@ -10,10 +10,13 @@ import {
 } from 'lucide-react';
 import { Modal } from '../components/ui/Modal';
 import { useAdminStats } from '../context/AdminStatsContext';
+import { useAuth } from '../context/AuthContext';
 import { ApiError, mediaApi, type ApiMedia } from '../lib/api';
 
 export const MediaLibrary: React.FC = () => {
   const { refreshStats } = useAdminStats();
+  const { hasPermission } = useAuth();
+  const canUpload = hasPermission('media', 'create');
   const [mediaList, setMediaList] = useState<ApiMedia[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -91,17 +94,19 @@ export const MediaLibrary: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs">
-            <Upload className="h-4 w-4 stroke-[2.5]" />
-            <span>{uploading ? 'Uploading...' : 'Upload Asset'}</span>
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              disabled={uploading}
-              onChange={handleUpload}
-            />
-          </label>
+          {canUpload && (
+            <label className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs">
+              <Upload className="h-4 w-4 stroke-[2.5]" />
+              <span>{uploading ? 'Uploading...' : 'Upload Asset'}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
+                className="hidden"
+                disabled={uploading}
+                onChange={handleUpload}
+              />
+            </label>
+          )}
         </div>
       </div>
 
@@ -138,15 +143,25 @@ export const MediaLibrary: React.FC = () => {
             className="group rounded-2xl border border-[#DDD6CB] bg-[#FFFDFC] overflow-hidden transition-all duration-200 hover:border-[#8E8476] hover:shadow-md flex flex-col justify-between"
           >
             {/* Visual preview box */}
-            <div
-              onClick={() => setSelectedMedia(media)}
-              className="relative aspect-video w-full bg-[#F2EEE7] overflow-hidden cursor-pointer flex items-center justify-center border-b border-[#E8E2D8]"
-            >
-              <img
-                src={media.url}
-                alt={media.alt}
-                className="h-full w-full object-cover"
-              />
+              <div
+                onClick={() => setSelectedMedia(media)}
+                className="relative aspect-video w-full bg-[#F2EEE7] overflow-hidden cursor-pointer flex items-center justify-center border-b border-[#E8E2D8]"
+              >
+                {media.mimeType.startsWith('video/') ? (
+                  <video
+                    src={media.url}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <img
+                    src={media.url}
+                    alt={media.alt}
+                    className="h-full w-full object-cover"
+                  />
+                )}
 
               {/* View Overlay Button */}
               <div className="absolute inset-0 bg-[#29271F]/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
@@ -218,11 +233,21 @@ export const MediaLibrary: React.FC = () => {
           <div className="space-y-4 text-xs text-[#29271F]">
             {/* Visual Box */}
             <div className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-4 flex flex-col items-center justify-center text-center">
-              <img
-                src={selectedMedia.url}
-                alt={selectedMedia.alt}
-                className="max-h-72 rounded-xl object-contain border border-[#DDD6CB] mb-3"
-              />
+              {selectedMedia.mimeType.startsWith('video/') ? (
+                <video
+                  src={selectedMedia.url}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="max-h-72 w-full rounded-xl border border-[#DDD6CB] bg-[#12150c] mb-3"
+                />
+              ) : (
+                <img
+                  src={selectedMedia.url}
+                  alt={selectedMedia.alt}
+                  className="max-h-72 rounded-xl object-contain border border-[#DDD6CB] mb-3"
+                />
+              )}
               <h4 className="text-base font-bold text-[#29271F]">{selectedMedia.filename}</h4>
               <p className="text-xs text-[#746B60] mt-1 max-w-md">{selectedMedia.alt}</p>
             </div>

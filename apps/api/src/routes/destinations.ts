@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { Prisma, PublishingStatus } from '@prisma/client'
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requireAnyPermission, requirePermission } from '../middleware/auth.js'
 import {
   collectPageSectionMediaIds,
   mapDestinationTypeFromClient,
@@ -18,7 +18,6 @@ import {
 } from '../lib/sanitizeRichText.js'
 
 const router: IRouter = Router()
-router.use(requireSuperAdmin)
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -251,7 +250,7 @@ const destinationInclude = {
   },
 }
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('destinations', 'view'), async (req, res) => {
   try {
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : ''
     const country = typeof req.query.country === 'string' ? req.query.country.trim() : ''
@@ -327,7 +326,7 @@ router.get('/', async (req, res) => {
   }
 })
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', requirePermission('destinations', 'view'), async (req, res) => {
   try {
     const dest = await prisma.destination.findUnique({
       where: { id: req.params.id },
@@ -345,7 +344,7 @@ router.get('/:id', async (req, res) => {
   }
 })
 
-router.post('/', async (req, res) => {
+router.post('/', requirePermission('destinations', 'create'), async (req, res) => {
   try {
     const parsed = createDestinationSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -507,7 +506,7 @@ router.post('/', async (req, res) => {
   }
 })
 
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', requirePermission('destinations', 'edit'), async (req, res) => {
   try {
     const parsed = updateDestinationSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -718,7 +717,7 @@ router.patch('/:id', async (req, res) => {
   }
 })
 
-router.post('/:id/publish', async (req, res) => {
+router.post('/:id/publish', requirePermission('destinations', 'publish'), async (req, res) => {
   try {
     const existing = await prisma.destination.findUnique({ where: { id: req.params.id } })
     if (!existing) {
@@ -752,7 +751,7 @@ router.post('/:id/publish', async (req, res) => {
   }
 })
 
-router.post('/:id/archive', async (req, res) => {
+router.post('/:id/archive', requireAnyPermission([['destinations', 'delete'], ['destinations', 'manage']]), async (req, res) => {
   try {
     const existing = await prisma.destination.findUnique({ where: { id: req.params.id } })
     if (!existing) {
@@ -786,7 +785,7 @@ router.post('/:id/archive', async (req, res) => {
   }
 })
 
-router.post('/bulk-archive', async (req, res) => {
+router.post('/bulk-archive', requireAnyPermission([['destinations', 'delete'], ['destinations', 'manage']]), async (req, res) => {
   try {
     const parsed = bulkArchiveSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -829,7 +828,7 @@ router.post('/bulk-archive', async (req, res) => {
   }
 })
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requirePermission('destinations', 'delete'), async (req, res) => {
   try {
     const existing = await prisma.destination.findUnique({
       where: { id: req.params.id },

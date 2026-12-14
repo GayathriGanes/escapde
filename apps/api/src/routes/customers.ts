@@ -1,10 +1,27 @@
 import { Router, type IRouter } from 'express'
 import type { EnquiryStatus, EnquiryType, Prisma } from '@prisma/client'
 import { prisma } from '../lib/prisma.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requirePermission, userHasPermission } from '../middleware/auth.js'
 
 const router: IRouter = Router()
-router.use(requireSuperAdmin)
+
+function escapeCsvCell(value: unknown): string {
+  const str = value === null || value === undefined ? '' : String(value)
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`
+  }
+  return str
+}
+
+function buildCustomerScope(userId: string, canManageAll: boolean): Prisma.CustomerWhereInput {
+  if (canManageAll) return {}
+  return {
+    OR: [
+      { enquiries: { some: { assignedToId: userId } } },
+      { followUps: { some: { assignedToId: userId } } },
+    ],
+  }
+}
 
 const ENQUIRY_TYPE_LABELS: Record<EnquiryType, string> = {
   GENERAL: 'general',
@@ -81,14 +98,17 @@ function serializeCustomer(cust: {
   }
 }
 
-router.get('/', async (req, res) => {
+router.get('/', requirePermission('customers', 'view'), async (req, res) => {
   try {
+    const actor = req.adminUser!
+    const canManageAll = userHasPermission(actor, 'customers', 'manage')
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : ''
     const page = Math.max(1, Number(req.query.page) || 1)
     const limit = Math.min(Math.max(1, Number(req.query.limit) || 50), 100)
     const skip = (page - 1) * limit
 
-    const where: Prisma.CustomerWhereInput = search
+    const scopeWhere = buildCustomerScope(actor.id, canManageAll)
+    const searchWhere: Prisma.CustomerWhereInput = search
       ? {
           OR: [
             { name: { contains: search, mode: 'insensitive' } },
@@ -99,6 +119,9 @@ router.get('/', async (req, res) => {
           ],
         }
       : {}
+    const where: Prisma.CustomerWhereInput = search
+      ? { AND: [scopeWhere, searchWhere] }
+      : scopeWhere
 
     const [customers, total] = await Promise.all([
       prisma.customer.findMany({
@@ -131,8 +154,67 @@ router.get('/', async (req, res) => {
   }
 })
 
-router.get('/:id', async (req, res) => {
+router.get('/export', requirePermission('customers', 'export'), async (req, res) => {
   try {
+    const actor = req.adminUser!
+    const canManageAll = userHasPermission(actor, 'customers', 'manage')
+    const scopeWhere = buildCustomerScope(actor.id, canManageAll)
+    const rows = await prisma.customer.findMany({
+      where: scopeWhere,
+      include: { _count: { select: { enquiries: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 1000,
+    })
+
+    const header = ['Customer ID', 'Name', 'Email', 'Phone', 'City', 'Country', 'Enquiries Count', 'Created At']
+    const csvRows = rows.map((c) => [
+      c.id,
+      c.name,
+      c.email || '',
+      c.phone || '',
+      c.city || '',
+      c.country || '',
+      c._count.enquiries,
+      c.createdAt.toISOString(),
+    ])
+    const csv = [header, ...csvRows].map((r) => r.map(escapeCsvCell).join(',')).join('\n')
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+    res.setHeader('Content-Disposition', 'attachment; filename="escapde-customers.csv"')
+    res.send(csv)
+  } catch (err) {
+    console.error('[Customers] Export error:', err)
+    res.status(500).json({ error: 'Failed to export customers.' })
+  }
+})
+
+router.get('/:id', requirePermission('customers', 'view'), async (req, res) => {
+  try {
+    const actor = req.adminUser!
+    const canManageAll = userHasPermission(actor, 'customers', 'manage')
+    if (!canManageAll) {
+      const accessible = await prisma.customer.findFirst({
+        where: {
+          AND: [{ id: req.params.id }, buildCustomerScope(actor.id, false)],
+        },
+        select: { id: true },
+      })
+      if (!accessible) {
+        const exists = await prisma.customer.findUnique({
+          where: { id: req.params.id },
+          select: { id: true },
+        })
+        if (!exists) {
+          res.status(404).json({ error: 'Customer not found.' })
+          return
+        }
+        res.status(403).json({
+          error: 'You can only view customer profiles linked to your assigned enquiries.',
+          requiredPermission: 'customers:manage',
+        })
+        return
+      }
+    }
+
     const customer = await prisma.customer.findUnique({
       where: { id: req.params.id },
       include: {

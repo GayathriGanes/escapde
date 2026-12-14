@@ -9,11 +9,13 @@ import {
   ArrowRight,
   Database,
 } from 'lucide-react';
-import { authApi, ApiError } from '../lib/api';
+import { ApiError, authApi } from '../lib/api';
 import { ENABLE_QUOTATIONS } from '../config/features';
+import { useAuth } from '../context/AuthContext';
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
+  const { setAuthenticatedUser } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -32,17 +34,8 @@ export const Login: React.FC = () => {
 
     try {
       const { user } = await authApi.login(email, password);
-      localStorage.setItem(
-        'escapde_admin_auth',
-        JSON.stringify({
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
-          timestamp: new Date().toISOString(),
-        }),
-      );
-      navigate('/');
+      setAuthenticatedUser(user);
+      navigate('/', { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -217,15 +210,14 @@ export const Login: React.FC = () => {
             <div className="rounded-2xl border border-[#DDD6CB] bg-[#FFFDFC] p-4 shadow-2xs">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-[11px] font-bold text-[#746B60] uppercase tracking-wider">
-                  Super Admin Access
+                  Role-Based Team Access
                 </span>
                 <span className="rounded bg-[#EAF0D8] px-1.5 py-0.2 text-[10px] font-bold text-[#3C451F] border border-[#D4DFB1]">
                   PostgreSQL Auth
                 </span>
               </div>
               <p className="text-xs text-[#746B60] leading-relaxed">
-                Sign in with the Super Admin account configured via{' '}
-                <code className="font-mono text-[#29271F]">pnpm --filter api run setup:admin</code>.
+                Sign in with your Super Admin credentials or your accepted team invitation account.
               </p>
             </div>
           </div>

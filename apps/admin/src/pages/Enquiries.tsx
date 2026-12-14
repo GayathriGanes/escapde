@@ -4,15 +4,18 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileText,
   MessageSquare,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from 'lucide-react'
 import {
   ApiError,
   enquiriesApi,
+  usersApi,
   type ApiEnquiry,
   type EnquiryStatus,
 } from '../lib/api'
@@ -20,6 +23,7 @@ import { StatusBadge } from '../components/ui/Badge'
 import { Modal } from '../components/ui/Modal'
 import { ENABLE_QUOTATIONS } from '../config/features'
 import { useAdminStats } from '../context/AdminStatsContext'
+import { useAuth } from '../context/AuthContext'
 
 const STATUS_TABS: Array<{ key: string; label: string }> = [
   { key: 'all', label: 'All' },
@@ -136,7 +140,16 @@ function extractSelectedExperiences(details: Record<string, unknown> | null): st
 
 export const Enquiries: React.FC = () => {
   const { refreshStats } = useAdminStats()
+  const { hasPermission } = useAuth()
+  const canEdit = hasPermission('enquiries', 'edit')
+  const canDelete = hasPermission('enquiries', 'delete')
+  const canExport = hasPermission('enquiries', 'export')
+  const canManage = hasPermission('enquiries', 'manage')
+
   const [enquiries, setEnquiries] = useState<ApiEnquiry[]>([])
+  const [assignableUsers, setAssignableUsers] = useState<
+    Array<{ id: string; name: string; email: string; roleName: string }>
+  >([])
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [page, setPage] = useState(1)
@@ -196,6 +209,47 @@ export const Enquiries: React.FC = () => {
     }, 180)
     return () => clearTimeout(timer)
   }, [loadEnquiries])
+
+  useEffect(() => {
+    if (!canManage) return
+    usersApi
+      .assignable()
+      .then((res) => setAssignableUsers(res.users))
+      .catch(() => {})
+  }, [canManage])
+
+  const handleAssignEnquiry = async (assignedToId: string | null) => {
+    if (!selectedEnquiry || updatingStatus) return
+    setUpdatingStatus(true)
+    try {
+      const res = await enquiriesApi.update(selectedEnquiry.id, { assignedToId })
+      setEnquiries((prev) => prev.map((e) => (e.id === res.enquiry.id ? res.enquiry : e)))
+      setSelectedEnquiry(res.enquiry)
+      notify('success', `Assigned enquiry to ${res.enquiry.assignedTo}.`)
+    } catch (err) {
+      if (err instanceof ApiError) notify('error', err.message)
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
+  const handleDeleteSelected = async () => {
+    if (!selectedEnquiry || updatingStatus) return
+    if (!window.confirm(`Permanently delete enquiry from ${selectedEnquiry.name}?`)) return
+    setUpdatingStatus(true)
+    try {
+      await enquiriesApi.remove(selectedEnquiry.id)
+      setEnquiries((prev) => prev.filter((e) => e.id !== selectedEnquiry.id))
+      setSelectedEnquiry(null)
+      notify('success', 'Enquiry deleted.')
+      loadEnquiries()
+      refreshStats()
+    } catch (err) {
+      if (err instanceof ApiError) notify('error', err.message)
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
 
   const handleUpdateStatus = async (newStatus: EnquiryStatus) => {
     if (!selectedEnquiry || updatingStatus) return
@@ -258,6 +312,15 @@ export const Enquiries: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          {canExport && (
+            <a
+              href={enquiriesApi.exportUrl}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6CB] bg-[#FFFDFC] px-3 py-2 text-xs font-semibold text-[#514A41] hover:bg-[#FAF8F4] transition-colors"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Export CSV</span>
+            </a>
+          )}
           <button
             type="button"
             onClick={loadEnquiries}
@@ -829,29 +892,53 @@ export const Enquiries: React.FC = () => {
               </div>
             )}
 
-            {/* Status Transition Control */}
-            <div className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-4 space-y-2">
-              <label className="block text-[11px] font-bold text-[#514A41] uppercase tracking-wider">
-                Update Enquiry Pipeline Status
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {ALL_STATUSES.map((statusOpt) => (
-                  <button
-                    key={statusOpt}
-                    type="button"
-                    disabled={updatingStatus}
-                    onClick={() => handleUpdateStatus(statusOpt)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 ${
-                      selectedEnquiry.status === statusOpt
-                        ? 'bg-[#915C27] text-[#FFFDFC] shadow-xs'
-                        : 'border border-[#DDD6CB] bg-[#FFFDFC] text-[#514A41] hover:bg-[#F2EEE7] hover:text-[#29271F]'
-                    }`}
-                  >
-                    {statusOpt.replace('_', ' ')}
-                  </button>
-                ))}
+            {/* Assignment Control (Managers / Super Admin) */}
+            {canManage && canEdit && (
+              <div className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-4 space-y-2">
+                <label className="block text-[11px] font-bold text-[#514A41] uppercase tracking-wider">
+                  Assigned Team Member
+                </label>
+                <select
+                  value={selectedEnquiry.assignedToId || ''}
+                  disabled={updatingStatus}
+                  onChange={(e) => handleAssignEnquiry(e.target.value || null)}
+                  className="w-full sm:w-80 rounded-xl border border-[#8E8476] bg-[#FFFDFC] px-3 py-2 text-xs font-medium text-[#29271F]"
+                >
+                  <option value="">Unassigned</option>
+                  {assignableUsers.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.name} ({u.roleName})
+                    </option>
+                  ))}
+                </select>
               </div>
-            </div>
+            )}
+
+            {/* Status Transition Control */}
+            {canEdit && (
+              <div className="rounded-xl border border-[#DDD6CB] bg-[#FAF8F4] p-4 space-y-2">
+                <label className="block text-[11px] font-bold text-[#514A41] uppercase tracking-wider">
+                  Update Enquiry Pipeline Status
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {ALL_STATUSES.map((statusOpt) => (
+                    <button
+                      key={statusOpt}
+                      type="button"
+                      disabled={updatingStatus}
+                      onClick={() => handleUpdateStatus(statusOpt)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all disabled:opacity-50 ${
+                        selectedEnquiry.status === statusOpt
+                          ? 'bg-[#915C27] text-[#FFFDFC] shadow-xs'
+                          : 'border border-[#DDD6CB] bg-[#FFFDFC] text-[#514A41] hover:bg-[#F2EEE7] hover:text-[#29271F]'
+                      }`}
+                    >
+                      {statusOpt.replace('_', ' ')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Actions Footer */}
             <div className="flex items-center justify-between border-t border-[#E8E2D8] pt-4">
@@ -859,7 +946,18 @@ export const Enquiries: React.FC = () => {
                 Current Status: <StatusBadge status={selectedEnquiry.status} />
               </span>
               <div className="flex items-center gap-2">
-                {ENABLE_QUOTATIONS && (
+                {canDelete && (
+                  <button
+                    type="button"
+                    disabled={updatingStatus}
+                    onClick={handleDeleteSelected}
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#E6C5BF] bg-[#FBF2F0] px-3 py-2 text-xs font-semibold text-[#A33E32] hover:bg-[#F7E3DF] disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete</span>
+                  </button>
+                )}
+                {ENABLE_QUOTATIONS && hasPermission('quotations', 'create') && (
                   <NavLink
                     to="/quotations"
                     className="rounded-xl bg-[#915C27] px-4 py-2 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors shadow-xs"

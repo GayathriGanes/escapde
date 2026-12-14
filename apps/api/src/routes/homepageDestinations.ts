@@ -3,12 +3,11 @@ import { z } from 'zod'
 import { PublishingStatus } from '@prisma/client'
 import { prisma } from '../lib/prisma.js'
 import { recordActivityLog } from '../lib/activityLog.js'
-import { requireSuperAdmin } from '../middleware/auth.js'
+import { requirePermission } from '../middleware/auth.js'
 import { serializeDestination } from '../lib/serializers.js'
 import { loadMediaMapForDestinations } from './destinations.js'
 
 const router: IRouter = Router()
-router.use(requireSuperAdmin)
 
 const destinationIdSchema = z.object({
   destinationId: z.string().min(1, 'Destination ID is required.'),
@@ -41,7 +40,7 @@ async function ensureSiteSettings() {
   })
 }
 
-router.get('/', async (_req, res) => {
+router.get('/', requirePermission('destinations', 'view'), async (_req, res) => {
   try {
     const [settings, selected, eligible] = await Promise.all([
       ensureSiteSettings(),
@@ -73,7 +72,7 @@ router.get('/', async (_req, res) => {
   }
 })
 
-router.post('/add', async (req, res) => {
+router.post('/add', requirePermission('destinations', 'manage'), async (req, res) => {
   try {
     const parsed = destinationIdSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -132,7 +131,7 @@ router.post('/add', async (req, res) => {
   }
 })
 
-router.post('/remove', async (req, res) => {
+router.post('/remove', requirePermission('destinations', 'manage'), async (req, res) => {
   try {
     const parsed = destinationIdSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -187,7 +186,7 @@ router.post('/remove', async (req, res) => {
   }
 })
 
-router.patch('/reorder', async (req, res) => {
+router.patch('/reorder', requirePermission('destinations', 'manage'), async (req, res) => {
   try {
     const parsed = reorderSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -224,7 +223,7 @@ router.patch('/reorder', async (req, res) => {
   }
 })
 
-router.patch('/:id/visibility', async (req, res) => {
+router.patch('/:id/visibility', requirePermission('destinations', 'manage'), async (req, res) => {
   try {
     const parsed = visibilitySchema.safeParse(req.body)
     if (!parsed.success) {
@@ -264,7 +263,7 @@ router.patch('/:id/visibility', async (req, res) => {
   }
 })
 
-router.patch('/limit', async (req, res) => {
+router.patch('/limit', requirePermission('destinations', 'manage'), async (req, res) => {
   try {
     const parsed = limitSchema.safeParse(req.body)
     if (!parsed.success) {
