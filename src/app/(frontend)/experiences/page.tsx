@@ -50,7 +50,7 @@ export default function Page() {
               <h2 className="font-display mt-7 text-4xl text-[#153b36]">{item.title}</h2>
               <p className="mt-4 leading-7 text-[#60706c]">{item.copy}</p>
               <Link
-                href={`/packages?collection=${encodeURIComponent(item.collection)}`}
+                href={`/destinations?experience=${encodeURIComponent(item.collection)}`}
                 className="btn-secondary mt-7"
               >
                 Explore ideas

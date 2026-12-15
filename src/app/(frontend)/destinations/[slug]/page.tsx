@@ -6,6 +6,7 @@ import { PackageCard, mediaValue } from '@/components/Cards'
 import { DestinationSections } from '@/components/DestinationSections'
 import { RichTextContent } from '@/components/RichTextContent'
 import { isRichTextEmpty, stripHtmlToPlainText } from '@/lib/rich-text'
+import { getExperienceLabel, normalizeExperienceKey } from '@/lib/experiences'
 import { getDestination, getPackages } from '@/lib/travel-data'
 
 export const dynamic = 'force-dynamic'
@@ -19,14 +20,28 @@ export async function generateMetadata({
   const metaDesc = stripHtmlToPlainText(item?.shortDescription || item?.introduction)
   return item ? { title: item.name, description: metaDesc || undefined } : {}
 }
-export default async function DestinationDetail({ params }: { params: Promise<{ slug: string }> }) {
+export default async function DestinationDetail({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>
+  searchParams?: Promise<{ experience?: string; collection?: string }>
+}) {
   const { slug } = await params
+  const resolvedSearchParams = (await searchParams) ?? {}
+  const activeExperience = normalizeExperienceKey(
+    resolvedSearchParams.experience ?? resolvedSearchParams.collection,
+  )
+  const activeExperienceLabel = getExperienceLabel(activeExperience)
   const [item, packages] = await Promise.all([getDestination(slug), getPackages()])
   if (!item) notFound()
   const image = mediaValue(item.heroImage)
-  const related = packages.filter(
+  const destinationPackages = packages.filter(
     (pkg) => typeof pkg.destination === 'object' && pkg.destination !== null && pkg.destination.id === item.id,
   )
+  const related = activeExperience
+    ? destinationPackages.filter((pkg) => normalizeExperienceKey(pkg.collection) === activeExperience)
+    : destinationPackages
   const typeLabel = item.type === 'european' ? 'European countries' : item.type
   const descriptionText = item.introduction || item.shortDescription
   const showBestTime = item.showBestTime !== false && Boolean(item.bestTime?.trim())
@@ -199,8 +214,31 @@ export default async function DestinationDetail({ params }: { params: Promise<{ 
       )}
       <section className="section-shell bg-white">
         <div className="mx-auto max-w-[1440px]">
-          <p className="eyebrow">Available packages</p>
-          <h2 className="section-title mt-4">Start with an itinerary. Make it yours.</h2>
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="eyebrow">Available packages</p>
+              <h2 className="section-title mt-4">Start with an itinerary. Make it yours.</h2>
+            </div>
+            {activeExperience && (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center rounded-full bg-[#123a36] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white uppercase">
+                  {activeExperienceLabel} experience
+                </span>
+                <Link
+                  href={`/destinations?experience=${encodeURIComponent(activeExperience)}`}
+                  className="text-sm font-semibold text-[#123a36] underline underline-offset-4 hover:text-[#1b524c]"
+                >
+                  All {activeExperienceLabel} destinations
+                </Link>
+                <Link
+                  href={`/destinations/${item.slug}`}
+                  className="text-sm font-semibold text-[#53635f] underline underline-offset-4 hover:text-[#123a36]"
+                >
+                  Show all {item.name} packages
+                </Link>
+              </div>
+            )}
+          </div>
           {related.length ? (
             <div className="mt-10 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
               {related.map((pkg) => (
@@ -209,10 +247,29 @@ export default async function DestinationDetail({ params }: { params: Promise<{ 
             </div>
           ) : (
             <div className="mt-10 rounded-2xl bg-[#edf1eb] p-8">
-              <p>No sample package is currently linked. We can design one around you.</p>
-              <Link href="/plan-your-trip" className="btn-primary mt-5">
-                Plan a custom trip
-              </Link>
+              <p className="text-[#123a36]">
+                {activeExperience
+                  ? `No ${activeExperienceLabel.toLowerCase()} packages are currently published for ${item.name}. We can design a bespoke ${activeExperienceLabel.toLowerCase()} journey around your dates.`
+                  : 'No sample package is currently linked. We can design one around you.'}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Link href="/plan-your-trip" className="btn-primary">
+                  Plan a custom trip
+                </Link>
+                {activeExperience && destinationPackages.length > 0 && (
+                  <Link href={`/destinations/${item.slug}`} className="btn-secondary">
+                    Show all {item.name} packages
+                  </Link>
+                )}
+                {activeExperience && (
+                  <Link
+                    href={`/destinations?experience=${encodeURIComponent(activeExperience)}`}
+                    className="btn-secondary"
+                  >
+                    Back to {activeExperienceLabel} destinations
+                  </Link>
+                )}
+              </div>
             </div>
           )}
         </div>

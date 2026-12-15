@@ -11,10 +11,16 @@ export const metadata: Metadata = {
 export default async function PackagesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ collection?: string; experience?: string }>
+  searchParams: Promise<{
+    collection?: string
+    experience?: string
+    destination?: string
+    country?: string
+  }>
 }) {
   const resolvedSearchParams = await searchParams
   const initialCollection = resolvedSearchParams.collection ?? resolvedSearchParams.experience ?? ''
+  const initialCountry = resolvedSearchParams.destination ?? resolvedSearchParams.country ?? ''
   return (
     <main>
       <PageHero
@@ -24,7 +30,11 @@ export default async function PackagesPage({
       />
       <section className="section-shell">
         <div className="mx-auto max-w-[1440px]">
-          <PackageExplorer packages={await getPackages()} initialCollection={initialCollection} />
+          <PackageExplorer
+            packages={await getPackages()}
+            initialCollection={initialCollection}
+            initialCountry={initialCountry}
+          />
         </div>
       </section>
     </main>

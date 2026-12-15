@@ -3,46 +3,34 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Package } from '@/payload-types'
 import type { PublicPackage } from '@/lib/travel-data'
+import { EXPERIENCE_OPTIONS, normalizeExperienceKey } from '@/lib/experiences'
 import { PackageCard } from './Cards'
 
-const EXPERIENCE_OPTIONS: ReadonlyArray<[string, string]> = [
-  ['romance', 'Romance'],
-  ['family', 'Family'],
-  ['explore', 'Explore'],
-  ['adventure', 'Adventure'],
-  ['luxe', 'Luxe'],
-  ['escape', 'Escape'],
-  ['cultural', 'Cultural'],
-]
-
-const EXPERIENCE_ALIASES: Record<string, string> = {
-  'family get-away': 'family',
-  'romantic escapes': 'romance',
-  'corporate trip': 'luxe',
-  'friends ride': 'explore',
-  'slow travel': 'escape',
-  'adventure & outdoors': 'adventure',
+function normalizeExperienceSelection(raw?: string | null): string {
+  const normalized = normalizeExperienceKey(raw)
+  if (!normalized) return ''
+  return EXPERIENCE_OPTIONS.some(([value]) => value === normalized) ? normalized : ''
 }
 
-function normalizeExperienceSelection(raw?: string | null): string {
-  const cleaned = raw?.trim().toLowerCase() ?? ''
-  if (!cleaned) return ''
-  if (EXPERIENCE_OPTIONS.some(([value]) => value === cleaned)) return cleaned
-  return EXPERIENCE_ALIASES[cleaned] ?? ''
+function normalizeCountrySelection(raw?: string | null): string {
+  return raw?.trim().toLowerCase() ?? ''
 }
 
 export function PackageExplorer({
   packages,
   initialCollection = '',
+  initialCountry = '',
 }: {
   packages: (Package | PublicPackage)[]
   initialCollection?: string
+  initialCountry?: string
 }) {
   const [query, setQuery] = useState('')
   const [travelType, setTravelType] = useState('')
   const [collection, setCollection] = useState(() =>
     normalizeExperienceSelection(initialCollection),
   )
+  const [country, setCountry] = useState(() => normalizeCountrySelection(initialCountry))
   const [accommodation, setAccommodation] = useState('')
   const [duration, setDuration] = useState('')
   const [budget, setBudget] = useState('')
@@ -51,34 +39,91 @@ export function PackageExplorer({
     setCollection(normalizeExperienceSelection(initialCollection))
   }, [initialCollection])
 
-  const syncCollectionUrl = (nextValue: string) => {
+  useEffect(() => {
+    setCountry(normalizeCountrySelection(initialCountry))
+  }, [initialCountry])
+
+  const countryOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of packages) {
+      const dest =
+        item.destination && typeof item.destination === 'object' ? item.destination : null
+      if (!dest?.name) continue
+      const key = (dest.slug || dest.name).trim().toLowerCase()
+      if (!map.has(key)) {
+        map.set(key, dest.name)
+      }
+    }
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
+  }, [packages])
+
+  const syncFiltersUrl = (nextCollection: string, nextCountry: string) => {
     if (typeof window === 'undefined') return
     const url = new URL(window.location.href)
-    if (nextValue) {
-      url.searchParams.set('collection', nextValue)
+    if (nextCollection) {
+      url.searchParams.set('collection', nextCollection)
       url.searchParams.delete('experience')
     } else {
       url.searchParams.delete('collection')
       url.searchParams.delete('experience')
     }
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+    if (nextCountry) {
+      url.searchParams.set('destination', nextCountry)
+      url.searchParams.delete('country')
+    } else {
+      url.searchParams.delete('destination')
+      url.searchParams.delete('country')
+    }
+    if (url.search !== window.location.search) {
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+    }
   }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search)
+      setCollection(
+        normalizeExperienceSelection(params.get('collection') ?? params.get('experience')),
+      )
+      setCountry(normalizeCountrySelection(params.get('destination') ?? params.get('country')))
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   const handleCollectionChange = (nextValue: string) => {
     const normalized = normalizeExperienceSelection(nextValue)
     setCollection(normalized)
-    syncCollectionUrl(normalized)
+    syncFiltersUrl(normalized, country)
+  }
+
+  const handleCountryChange = (nextValue: string) => {
+    const normalized = normalizeCountrySelection(nextValue)
+    setCountry(normalized)
+    syncFiltersUrl(collection, normalized)
   }
 
   const filtered = useMemo(
     () =>
       packages.filter((item) => {
-        const destination =
-          item.destination && typeof item.destination === 'object' ? item.destination.name : ''
-        if (query && !`${item.title} ${destination}`.toLowerCase().includes(query.toLowerCase()))
+        const destObj =
+          item.destination && typeof item.destination === 'object' ? item.destination : null
+        const destinationName = destObj?.name ?? ''
+        const destinationSlug = destObj?.slug ?? ''
+        if (
+          query &&
+          !`${item.title} ${destinationName}`.toLowerCase().includes(query.toLowerCase())
+        )
           return false
         if (travelType && item.travelType !== travelType) return false
-        if (collection && item.collection !== collection) return false
+        if (collection && normalizeExperienceKey(item.collection) !== collection) return false
+        if (
+          country &&
+          destinationSlug.toLowerCase() !== country &&
+          destinationName.toLowerCase() !== country
+        )
+          return false
         if (accommodation && item.accommodationCategory !== accommodation) return false
         if (duration === 'short' && item.days > 5) return false
         if (duration === 'long' && item.days <= 5) return false
@@ -91,14 +136,15 @@ export function PackageExplorer({
         }
         return true
       }),
-    [packages, query, travelType, collection, accommodation, duration, budget],
+    [packages, query, travelType, collection, country, accommodation, duration, budget],
   )
 
   const clear = () => {
     setQuery('')
     setTravelType('')
     setCollection('')
-    syncCollectionUrl('')
+    setCountry('')
+    syncFiltersUrl('', '')
     setAccommodation('')
     setDuration('')
     setBudget('')
@@ -117,6 +163,12 @@ export function PackageExplorer({
               placeholder="Package or destination"
             />
           </label>
+          <Select
+            label="Country / Destination"
+            value={country}
+            setValue={handleCountryChange}
+            options={countryOptions}
+          />
           <Select
             label="Domestic / international"
             value={travelType}

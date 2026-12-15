@@ -13,11 +13,17 @@ function formatDestinationType(type: string) {
   return type === 'european' ? 'European countries' : type
 }
 
-export function DestinationCard({ destination }: { destination: Destination | PublicDestination }) {
+export function DestinationCard({
+  destination,
+  href,
+}: {
+  destination: Destination | PublicDestination
+  href?: string
+}) {
   const image = mediaValue(destination.heroImage)
   return (
     <article className="group overflow-hidden rounded-[1.75rem] bg-white shadow-[0_20px_60px_rgba(19,53,48,.08)]">
-      <Link href={`/destinations/${destination.slug}`} className="block">
+      <Link href={href ?? `/destinations/${destination.slug}`} className="block">
         <div className="relative aspect-[4/3] overflow-hidden bg-[#dcd6c9]">
           {image && (
             <Image
