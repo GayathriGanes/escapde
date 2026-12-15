@@ -21,7 +21,8 @@ import {
 import { Badge, StatusBadge } from '../ui/Badge'
 import { Modal } from '../ui/Modal'
 import { ConfirmationDialog } from './ConfirmationDialog'
-import { formatDestinationTypeLabel, getPublicWebsiteBaseUrl } from './helpers'
+import { buildPublicWebsiteUrl } from '../../lib/publicWebsiteUrl'
+import { formatDestinationTypeLabel } from './helpers'
 
 interface HomePageDestinationsTabProps {
   selectedDestinations: ApiDestination[]
@@ -234,15 +235,28 @@ export const HomePageDestinationsTab: React.FC<HomePageDestinationsTabProps> = (
               <Eye className="h-3.5 w-3.5" />
               <span>Preview Section</span>
             </button>
-            <a
-              href={getPublicWebsiteBaseUrl()}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#7C8E40] bg-[#3C451F] px-3 py-2 text-xs font-semibold text-[#D4DFB1] hover:bg-[#495526] transition-colors"
-            >
-              <Globe className="h-3.5 w-3.5" />
-              <span>Open Live Site</span>
-            </a>
+            {(() => {
+              const liveSiteUrl = buildPublicWebsiteUrl('/')
+              if (!liveSiteUrl) {
+                return (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#5B682E] bg-[#3C451F]/60 px-3 py-2 text-xs font-semibold text-[#B8C983] opacity-80">
+                    <Globe className="h-3.5 w-3.5" />
+                    <span>Set VITE_PUBLIC_WEBSITE_URL</span>
+                  </span>
+                )
+              }
+              return (
+                <a
+                  href={liveSiteUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#7C8E40] bg-[#3C451F] px-3 py-2 text-xs font-semibold text-[#D4DFB1] hover:bg-[#495526] transition-colors"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  <span>Open Live Site</span>
+                </a>
+              )
+            })()}
           </div>
         </div>
       </div>

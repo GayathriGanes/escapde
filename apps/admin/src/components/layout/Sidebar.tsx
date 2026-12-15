@@ -26,7 +26,7 @@ import { ENABLE_QUOTATIONS } from '../../config/features'
 import { useAdminStats } from '../../context/AdminStatsContext'
 import { useAuth } from '../../context/AuthContext'
 import { authApi, type RbacModule } from '../../lib/api'
-import { getPublicWebsiteBaseUrl } from '../destinations/helpers'
+import { buildPublicWebsiteUrl } from '../../lib/publicWebsiteUrl'
 
 interface SidebarProps {
   isOpen: boolean
@@ -240,18 +240,36 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
           ))}
 
           <div className="pt-2">
-            <a
-              href={getPublicWebsiteBaseUrl()}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center justify-between rounded-lg border border-[#3C451F] bg-[#232813]/80 px-3 py-2.5 text-xs text-[#DDD6CB] hover:bg-[#3C451F] hover:text-[#FFFDFC] transition-colors"
-            >
-              <span className="flex items-center gap-2">
-                <Globe className="h-3.5 w-3.5 text-[#B8C983]" />
-                View Public Website
-              </span>
-              <ExternalLink className="h-3 w-3 text-[#BDB3A5]" />
-            </a>
+            {(() => {
+              const publicWebsiteUrl = buildPublicWebsiteUrl('/')
+              if (!publicWebsiteUrl) {
+                return (
+                  <div
+                    title="Set VITE_PUBLIC_WEBSITE_URL on the Admin service and rebuild to enable this link"
+                    className="flex items-center justify-between rounded-lg border border-[#3C451F]/60 bg-[#232813]/40 px-3 py-2.5 text-xs text-[#8E8476] cursor-not-allowed"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Globe className="h-3.5 w-3.5 text-[#8E8476]" />
+                      Public URL Not Set
+                    </span>
+                  </div>
+                )
+              }
+              return (
+                <a
+                  href={publicWebsiteUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center justify-between rounded-lg border border-[#3C451F] bg-[#232813]/80 px-3 py-2.5 text-xs text-[#DDD6CB] hover:bg-[#3C451F] hover:text-[#FFFDFC] transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Globe className="h-3.5 w-3.5 text-[#B8C983]" />
+                    View Public Website
+                  </span>
+                  <ExternalLink className="h-3 w-3 text-[#BDB3A5]" />
+                </a>
+              )
+            })()}
           </div>
         </div>
 

@@ -2,10 +2,11 @@ import React from 'react'
 import { ExternalLink, EyeOff, Globe } from 'lucide-react'
 import type { ApiPackage, ApiPackageSection } from '../../lib/api'
 import { StatusBadge } from '../ui/Badge'
+import { CopyUrlButton } from '../ui/CopyUrlButton'
 import { Modal } from '../ui/Modal'
 import { RichTextContent } from '../ui/RichTextContent'
 import { isRichTextEmpty } from '../../lib/richText'
-import { getPublicWebsiteBaseUrl } from '../destinations/helpers'
+import { getPublicPackageUrl } from '../../lib/publicWebsiteUrl'
 
 interface PackagePreviewModalProps {
   pkg: ApiPackage | null
@@ -80,7 +81,7 @@ export const PackagePreviewModal: React.FC<PackagePreviewModalProps> = ({
 }) => {
   if (!pkg) return null
 
-  const liveUrl = `${getPublicWebsiteBaseUrl()}/packages/${pkg.slug}`
+  const liveUrl = getPublicPackageUrl(pkg.slug)
   const isPublished = pkg.status === 'PUBLISHED'
 
   return (
@@ -111,16 +112,25 @@ export const PackagePreviewModal: React.FC<PackagePreviewModalProps> = ({
           </div>
 
           {isPublished ? (
-            <a
-              href={liveUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E]"
-            >
-              <Globe className="h-3.5 w-3.5" />
-              <span>Open Live Package Page</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            liveUrl ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <CopyUrlButton url={liveUrl} />
+                <a
+                  href={liveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E]"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  <span>Open Live Package Page</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8CDA9] bg-[#FAF3E4] px-3 py-1.5 text-[11px] font-medium text-[#82520F]">
+                Live link unavailable — configure VITE_PUBLIC_WEBSITE_URL
+              </span>
+            )
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8CDA9] bg-[#FAF3E4] px-3 py-1.5 text-[11px] font-medium text-[#82520F]">
               <EyeOff className="h-3.5 w-3.5" />

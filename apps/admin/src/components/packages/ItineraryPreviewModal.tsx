@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
 import { ExternalLink, Globe } from 'lucide-react'
 import type { ApiPackage } from '../../lib/api'
+import { CopyUrlButton } from '../ui/CopyUrlButton'
 import { Modal } from '../ui/Modal'
 import { RichTextContent } from '../ui/RichTextContent'
 import { isRichTextEmpty } from '../../lib/richText'
-import { getPublicWebsiteBaseUrl } from '../destinations/helpers'
+import { getPublicPackageUrl } from '../../lib/publicWebsiteUrl'
 
 interface ItineraryPreviewModalProps {
   pkg: ApiPackage | null
@@ -27,7 +28,7 @@ export const ItineraryPreviewModal: React.FC<ItineraryPreviewModalProps> = ({
       prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day],
     )
 
-  const liveUrl = `${getPublicWebsiteBaseUrl()}/packages/${pkg.slug}#itinerary`
+  const liveUrl = getPublicPackageUrl(pkg.slug, 'itinerary')
 
   return (
     <Modal
@@ -55,18 +56,29 @@ export const ItineraryPreviewModal: React.FC<ItineraryPreviewModalProps> = ({
             >
               {allOpen ? 'Collapse all' : 'Expand all'}
             </button>
-            {pkg.status === 'PUBLISHED' && (
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#123a36] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1b4e49]"
-              >
-                <Globe className="h-3.5 w-3.5" />
-                <span>Open Live Itinerary</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            )}
+            {pkg.status === 'PUBLISHED' &&
+              (liveUrl ? (
+                <>
+                  <CopyUrlButton
+                    url={liveUrl}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#153b36]/25 bg-white px-4 py-2 text-xs font-semibold text-[#153b36] hover:bg-[#FAF8F4]"
+                  />
+                  <a
+                    href={liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#123a36] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1b4e49]"
+                  >
+                    <Globe className="h-3.5 w-3.5" />
+                    <span>Open Live Itinerary</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-[#E8CDA9] bg-[#FAF3E4] px-3 py-1.5 text-[11px] font-medium text-[#82520F]">
+                  Set VITE_PUBLIC_WEBSITE_URL for live link
+                </span>
+              ))}
           </div>
         </div>
 

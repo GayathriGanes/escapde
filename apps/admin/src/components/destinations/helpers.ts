@@ -75,7 +75,3 @@ export function slugifyName(value: string): string {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
 }
-
-export function getPublicWebsiteBaseUrl(): string {
-  return (import.meta.env.VITE_PUBLIC_WEBSITE_URL as string | undefined) || 'http://localhost:3000'
-}

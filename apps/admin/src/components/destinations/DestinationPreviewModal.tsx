@@ -11,10 +11,12 @@ import {
 } from 'lucide-react'
 import type { ApiDestination, ApiPageSection, ApiSectionItem } from '../../lib/api'
 import { StatusBadge } from '../ui/Badge'
+import { CopyUrlButton } from '../ui/CopyUrlButton'
 import { Modal } from '../ui/Modal'
 import { RichTextContent } from '../ui/RichTextContent'
 import { isRichTextEmpty } from '../../lib/richText'
-import { formatDestinationTypeLabel, getPublicWebsiteBaseUrl } from './helpers'
+import { getPublicDestinationUrl } from '../../lib/publicWebsiteUrl'
+import { formatDestinationTypeLabel } from './helpers'
 
 interface DestinationPreviewModalProps {
   destination: ApiDestination | null
@@ -178,7 +180,7 @@ export const DestinationPreviewModal: React.FC<DestinationPreviewModalProps> = (
 }) => {
   if (!destination) return null
 
-  const liveUrl = `${getPublicWebsiteBaseUrl()}/destinations/${destination.slug}`
+  const liveUrl = getPublicDestinationUrl(destination.slug)
   const isPublished = destination.status === 'PUBLISHED'
   const allSections = destination.pageSections || []
   const visibleSections = allSections.filter((s) => s.visible !== false)
@@ -213,16 +215,25 @@ export const DestinationPreviewModal: React.FC<DestinationPreviewModalProps> = (
           </div>
 
           {isPublished ? (
-            <a
-              href={liveUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors"
-            >
-              <Globe className="h-3.5 w-3.5" />
-              <span>Open Live Destination Page</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            liveUrl ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <CopyUrlButton url={liveUrl} />
+                <a
+                  href={liveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#915C27] px-3.5 py-1.5 text-xs font-semibold text-[#FFFDFC] hover:bg-[#74481E] transition-colors"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  <span>Open Live Destination Page</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8CDA9] bg-[#FAF3E4] px-3 py-1.5 text-[11px] font-medium text-[#82520F]">
+                Live link unavailable — configure VITE_PUBLIC_WEBSITE_URL
+              </span>
+            )
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8CDA9] bg-[#FAF3E4] px-3 py-1.5 text-[11px] font-medium text-[#82520F]">
               <EyeOff className="h-3.5 w-3.5" />
